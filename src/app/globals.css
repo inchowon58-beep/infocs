@@ -1,0 +1,45 @@
+@import "tailwindcss";
+
+:root {
+  --background: #f8fafc;
+  --foreground: #0f172a;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+}
+
+table.data-table {
+  border-collapse: collapse;
+  font-size: 0.8125rem;
+}
+
+table.data-table th,
+table.data-table td {
+  border-bottom: 1px solid #e2e8f0;
+  padding: 0.5rem 0.75rem;
+  white-space: nowrap;
+}
+
+table.data-table th {
+  background: #f1f5f9;
+  font-weight: 600;
+  color: #334155;
+  text-align: left;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+table.data-table tbody tr:hover {
+  background: #f8fafc;
+}
