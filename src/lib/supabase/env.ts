@@ -26,6 +26,29 @@ export function normalizeSupabaseKey(raw: string | undefined): string {
   return raw.trim().replace(/^["']|["']$/g, "");
 }
 
+/** 서버 전용 키 슬롯에 Publishable/anon 이 들어간 경우 */
+export function validateServiceRoleKey(
+  serviceKey: string,
+  publishableKey?: string,
+): string | null {
+  if (!serviceKey) {
+    return "SUPABASE_SERVICE_ROLE_KEY 가 비어 있습니다.";
+  }
+  if (serviceKey.startsWith("sb_publishable_")) {
+    return (
+      "SUPABASE_SERVICE_ROLE_KEY 에 Publishable 키가 들어갔습니다. " +
+      "Supabase Secret key(sb_secret_...) 또는 legacy service_role 키를 넣으세요."
+    );
+  }
+  if (publishableKey && serviceKey === publishableKey) {
+    return (
+      "ANON(Publishable) 키와 SERVICE_ROLE 키가 동일합니다. " +
+      "Secret/service_role 키만 SUPABASE_SERVICE_ROLE_KEY 에 넣으세요."
+    );
+  }
+  return null;
+}
+
 export function validateSupabaseUrl(url: string): string | null {
   if (!url) return "NEXT_PUBLIC_SUPABASE_URL 이 비어 있습니다.";
   try {

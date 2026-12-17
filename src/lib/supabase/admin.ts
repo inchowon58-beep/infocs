@@ -2,6 +2,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import {
   normalizeSupabaseKey,
   normalizeSupabaseUrl,
+  validateServiceRoleKey,
   validateSupabaseUrl,
 } from "@/lib/supabase/env";
 
@@ -12,19 +13,30 @@ export function getSupabaseConfigError(): string | null {
   return lastConfigError;
 }
 
-export function isSupabaseServerConfigured(): boolean {
+function readServerKeys() {
   const url = normalizeSupabaseUrl(process.env.NEXT_PUBLIC_SUPABASE_URL);
-  const key = normalizeSupabaseKey(process.env.SUPABASE_SERVICE_ROLE_KEY);
-  lastConfigError = validateSupabaseUrl(url);
+  const serviceKey = normalizeSupabaseKey(process.env.SUPABASE_SERVICE_ROLE_KEY);
+  const publishableKey = normalizeSupabaseKey(
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+  );
+  return { url, serviceKey, publishableKey };
+}
+
+export function isSupabaseServerConfigured(): boolean {
+  const { url, serviceKey, publishableKey } = readServerKeys();
+  lastConfigError =
+    validateSupabaseUrl(url) ??
+    validateServiceRoleKey(serviceKey, publishableKey);
   if (lastConfigError) return false;
-  return Boolean(url && key);
+  return Boolean(url && serviceKey);
 }
 
 /** API Route 전용 — service role (RLS 우회) */
 export function getSupabaseAdmin(): SupabaseClient | null {
-  const url = normalizeSupabaseUrl(process.env.NEXT_PUBLIC_SUPABASE_URL);
-  const key = normalizeSupabaseKey(process.env.SUPABASE_SERVICE_ROLE_KEY);
-  lastConfigError = validateSupabaseUrl(url);
+  const { url, serviceKey: key, publishableKey } = readServerKeys();
+  lastConfigError =
+    validateSupabaseUrl(url) ??
+    validateServiceRoleKey(key, publishableKey);
   if (lastConfigError || !key) return null;
   if (admin) return admin;
   admin = createClient(url, key, {

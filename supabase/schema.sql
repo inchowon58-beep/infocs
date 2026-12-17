@@ -16,14 +16,14 @@ create table if not exists public.app_data (
 
 create index if not exists app_data_updated_at_idx on public.app_data (updated_at desc);
 
-comment on table public.app_data is 'ERP 전체 상태 (AppData JSON). API는 service role 로만 읽기/쓰기.';
+comment on table public.app_data is 'ERP 전체 상태 (AppData JSON). Next.js API + Secret/service_role 키로만 접근.';
 
--- 선택: 예전 샘플 테이블을 쓰던 경우에도 app_data 만 있으면 됩니다.
+grant usage on schema public to postgres, anon, authenticated, service_role;
+grant all on table public.app_data to service_role;
+grant all on table public.app_data to postgres;
 
-alter table public.app_data enable row level security;
-
--- anon / authenticated 클라이언트는 직접 접근 불가 (Next.js API + service role 사용)
--- 정책을 추가하지 않으면 RLS 가 모든 직접 접근을 차단합니다.
+-- ERP는 브라우저가 Supabase에 직접 안 붙음 → RLS 끔 (RLS만 켜 두면 anon 키로 저장 시 permission denied)
+alter table public.app_data disable row level security;
 
 -- 초기 행은 앱이 첫 로그인/로드 시 시드 데이터로 자동 생성합니다.
 

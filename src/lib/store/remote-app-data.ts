@@ -55,6 +55,12 @@ export async function saveAppDataRemote(
           "https://프로젝트ID.supabase.co 만 넣고 Redeploy 하세요. (/rest/v1·대시보드 URL 금지)",
       );
     }
+    if (error.message.toLowerCase().includes("permission denied")) {
+      throw new Error(
+        "DB 권한 오류: (1) Vercel SUPABASE_SERVICE_ROLE_KEY 에 Secret(sb_secret_) 또는 service_role 키인지 확인 " +
+          "(Publishable/anon 금지). (2) Supabase SQL Editor에서 supabase/fix-app-data-grants.sql 실행.",
+      );
+    }
     throw new Error(error.message);
   }
 

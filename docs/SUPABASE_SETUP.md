@@ -18,28 +18,52 @@ ERP의 **모든 데이터**(분양·호텔·계약·직원·감사로그 등)는
 2. 저장소의 [`supabase/schema.sql`](../supabase/schema.sql) 내용 **전체 복사** → 붙여넣기 → **Run**
 3. **Table Editor** 에 `app_data` 테이블이 보이면 OK
 
-### 1-3. API 키 복사
+### 1-3. API URL·키 복사
 
-**Project Settings → API**
+**Project Settings → API** (또는 **API Keys** 탭)
 
-| 이름 | 용도 |
-|------|------|
-| Project URL | `NEXT_PUBLIC_SUPABASE_URL` — **`https://abc123.supabase.co` 만** (끝 `/`·`/rest/v1`·대시보드 주소 X) |
-| `anon` `public` | `NEXT_PUBLIC_SUPABASE_ANON_KEY` (향후 클라이언트 직접 접근용, 지금은 URL 확인용) |
-| `service_role` `secret` | `SUPABASE_SERVICE_ROLE_KEY` (**절대 공개·깃 커밋 금지**) |
+#### Project URL
 
-### 1-4. 환경 변수 등록
+| Supabase 화면 | Vercel / `.env.local` 변수 |
+|---------------|----------------------------|
+| **Project URL** | `NEXT_PUBLIC_SUPABASE_URL` |
 
-로컬: 프로젝트 루트 `.env.local` (직접 생성)
+값 예: `https://abcdefghijklmnop.supabase.co`  
+**주의:** 끝에 `/` 없음, `/rest/v1` 없음, `supabase.com/dashboard/...` 주소 아님.
 
-```env
-NEXT_PUBLIC_SUPABASE_URL=https://xxxx.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJhbGciOi...
-SUPABASE_SERVICE_ROLE_KEY=eyJhbGciOi...
-NEXT_PUBLIC_USE_SUPABASE_DATA=true
-```
+#### 키 종류 (2025~ 새 이름 ↔ 우리 ERP 변수명)
 
-Vercel 배포 시: **Settings → Environment Variables** 에 위 4개 동일하게 추가 후 **Redeploy**
+Supabase는 **Publishable / Secret** 키를 쓰고, 예전 **`anon` / `service_role`(JWT, `eyJ`로 시작)** 도 당분간 같이 씁니다.  
+**ERP 코드 변수 이름은 그대로**이고, **값만** 새 키 또는 레거시 키 중 하나를 넣으면 됩니다.
+
+| Supabase 대시보드 | 형식 예 | 넣을 Vercel 변수 | 노출 |
+|-------------------|---------|------------------|------|
+| **Publishable key** | `sb_publishable_...` | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | 브라우저에 노출 가능(이름에 NEXT_PUBLIC) |
+| **Secret key** | `sb_secret_...` | `SUPABASE_SERVICE_ROLE_KEY` | **서버만** — `NEXT_PUBLIC_` 금지 |
+| Legacy **anon** `public` | `eyJhbGci...` (긴 JWT) | 위와 동일 → `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Publishable 과 동일 역할 |
+| Legacy **service_role** `secret` | `eyJhbGci...` (긴 JWT) | 위와 동일 → `SUPABASE_SERVICE_ROLE_KEY` | Secret 과 동일 역할 |
+
+지금 ERP는 데이터 저장을 **Next.js API + Secret(또는 service_role)** 로 하므로, **`SUPABASE_SERVICE_ROLE_KEY`가 반드시 맞아야** 합니다.  
+Publishable/anon 은 URL·원격 저장 스위치용으로 같이 두는 것을 권장합니다.
+
+### 1-4. Vercel 환경 변수 등록 (복사용)
+
+**Vercel → 프로젝트 → Settings → Environment Variables**
+
+한 줄씩 **Add** (Value 에 실제 키 붙여넣기, 따옴표 없음):
+
+| Name (이름) | Value (값) 예시 |
+|-------------|-----------------|
+| `NEXT_PUBLIC_SUPABASE_URL` | `https://YOUR_PROJECT_REF.supabase.co` |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | `sb_publishable_xxxxxxxx` **또는** `eyJhbGciOiJI...` |
+| `SUPABASE_SERVICE_ROLE_KEY` | `sb_secret_xxxxxxxx` **또는** `eyJhbGciOiJI...` |
+| `NEXT_PUBLIC_USE_SUPABASE_DATA` | `true` |
+
+- **Environment:** Production (Preview 도 쓰면 같이 체크)  
+- 저장 후 **Deployments → … → Redeploy**
+
+로컬 개발 시: 프로젝트 루트 `.env.local` 에 **위와 동일한 4줄** (git 커밋 금지).  
+샘플 형식은 저장소 루트 [`.env.example`](../.env.example) 참고.
 
 ### 1-5. (선택) 지금 PC localStorage 데이터 옮기기
 
@@ -106,15 +130,30 @@ JSON 안의 작은따옴표 `'` 가 많으면 [Supabase Table Editor](https://su
 
 ---
 
-## 5. 보안 참고
+## 5. 오류: `permission denied for table app_data`
 
-- `service_role` 키는 **Next.js 서버(API)에만** 둡니다.
-- `app_data` 에 RLS 를 켜고 **정책을 안 붙였기 때문에** Supabase 대시보드/서비스 롤 외 **anon 키로는 읽기 불가**입니다.
+**원인 (둘 중 하나 또는 둘 다)**
+
+1. **Vercel `SUPABASE_SERVICE_ROLE_KEY`에 Publishable/anon 키를 넣음**  
+   → **Secret** `sb_secret_...` 또는 legacy **service_role** `eyJ...` 만 넣으세요.  
+   Publishable → `NEXT_PUBLIC_SUPABASE_ANON_KEY` / Secret → `SUPABASE_SERVICE_ROLE_KEY` (서로 바꾸지 않기)
+
+2. **예전 `schema.sql`로 RLS만 켜진 상태**  
+   → Supabase **SQL Editor**에서 [`supabase/fix-app-data-grants.sql`](../supabase/fix-app-data-grants.sql) 실행 후 ERP에서 다시 저장.
+
+Vercel 키를 고쳤다면 **Redeploy** 필수.
+
+---
+
+## 6. 보안 참고
+
+- Secret / `service_role` 키는 **Next.js 서버(API)에만** 둡니다.
+- `app_data`는 **RLS 끔** + 브라우저는 Supabase에 직접 안 붙음 (API 경유).
 - 직원 비밀번호는 현재 JSON 안에 **평문**으로 있습니다. 나중에 해시·Supabase Auth 로 옮기는 것을 권장합니다.
 
 ---
 
-## 6. 다음 단계 (원할 때)
+## 7. 다음 단계 (원할 때)
 
 - 고객 **서명 링크**: `contractDocuments` + 토큰 + 공개 `/sign/[token]` API (같은 `app_data` 또는 별도 테이블)
 - 도장/서명 **이미지**: Supabase Storage 로 분리 (JSON 용량 감소)
