@@ -49,6 +49,12 @@ export async function saveAppDataRemote(
 
   if (error) {
     console.error("[app_data] save failed", error.message, error.details);
+    if (error.message.includes("Invalid path")) {
+      throw new Error(
+        "Supabase Project URL 이 잘못되었습니다. Vercel의 NEXT_PUBLIC_SUPABASE_URL 을 " +
+          "https://프로젝트ID.supabase.co 만 넣고 Redeploy 하세요. (/rest/v1·대시보드 URL 금지)",
+      );
+    }
     throw new Error(error.message);
   }
 

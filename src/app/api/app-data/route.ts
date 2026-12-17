@@ -4,7 +4,10 @@ import {
   loadAppDataRemote,
   saveAppDataRemote,
 } from "@/lib/store/remote-app-data";
-import { isSupabaseServerConfigured } from "@/lib/supabase/admin";
+import {
+  getSupabaseConfigError,
+  isSupabaseServerConfigured,
+} from "@/lib/supabase/admin";
 import { normalizeAppData } from "@/lib/store/storage";
 import type { AppData } from "@/lib/types";
 
@@ -16,7 +19,11 @@ export async function GET() {
 
   if (!isSupabaseServerConfigured()) {
     return NextResponse.json(
-      { error: "Supabase server env not configured" },
+      {
+        error:
+          getSupabaseConfigError() ??
+          "Supabase server env not configured (URL·SERVICE_ROLE_KEY 확인)",
+      },
       { status: 503 },
     );
   }
@@ -40,7 +47,11 @@ export async function PUT(request: Request) {
 
   if (!isSupabaseServerConfigured()) {
     return NextResponse.json(
-      { error: "Supabase server env not configured" },
+      {
+        error:
+          getSupabaseConfigError() ??
+          "Supabase server env not configured (URL·SERVICE_ROLE_KEY 확인)",
+      },
       { status: 503 },
     );
   }

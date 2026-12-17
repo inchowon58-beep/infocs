@@ -24,7 +24,7 @@ ERP의 **모든 데이터**(분양·호텔·계약·직원·감사로그 등)는
 
 | 이름 | 용도 |
 |------|------|
-| Project URL | `NEXT_PUBLIC_SUPABASE_URL` |
+| Project URL | `NEXT_PUBLIC_SUPABASE_URL` — **`https://abc123.supabase.co` 만** (끝 `/`·`/rest/v1`·대시보드 주소 X) |
 | `anon` `public` | `NEXT_PUBLIC_SUPABASE_ANON_KEY` (향후 클라이언트 직접 접근용, 지금은 URL 확인용) |
 | `service_role` `secret` | `SUPABASE_SERVICE_ROLE_KEY` (**절대 공개·깃 커밋 금지**) |
 
