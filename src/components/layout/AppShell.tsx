@@ -7,6 +7,11 @@ import { MobileFieldNav } from "@/components/layout/MobileFieldNav";
 import { MobileMenuDrawer } from "@/components/layout/MobileMenuDrawer";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { titleForPath } from "@/lib/nav-config";
+import {
+  APP_DATA_SYNC_EVENT,
+  getAppDataSyncMeta,
+  isRemoteAppDataEnabled,
+} from "@/hooks/useAppData";
 import { useAppData } from "@/hooks/useAppData";
 import { setAuditActor } from "@/lib/audit-actor";
 import {
@@ -35,6 +40,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [jwtUser, setJwtUser] = useState<SessionUser | null>(null);
   const [checked, setChecked] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [syncError, setSyncError] = useState<string | null>(() =>
+    isRemoteAppDataEnabled() ? getAppDataSyncMeta().error : null,
+  );
 
   const user = useMemo(
     () => resolveSessionUser(jwtUser, data ?? null),
@@ -69,6 +77,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     setAuditActor(user);
   }, [user]);
+
+  useEffect(() => {
+    const onSync = (e: Event) => {
+      const detail = (e as CustomEvent<{ error: string | null }>).detail;
+      setSyncError(detail?.error ?? null);
+    };
+    window.addEventListener(APP_DATA_SYNC_EVENT, onSync);
+    return () => window.removeEventListener(APP_DATA_SYNC_EVENT, onSync);
+  }, []);
 
   return (
     <JwtContext.Provider value={jwtUser}>
@@ -121,6 +138,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </>
               ) : null}
               <main className="main-scroll relative flex-1 overflow-auto p-4 pb-24 md:p-8 md:pb-8">
+                {user && syncError ? (
+                  <div className="mx-auto mb-4 max-w-[1600px] rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900">
+                    <strong>Supabase 저장 실패:</strong> {syncError}
+                    <span className="mt-1 block text-xs text-red-800/90">
+                      화면에는 보이지만 서버 DB에는 반영되지 않았을 수 있습니다.
+                      Vercel 환경 변수·<code className="mx-0.5">app_data</code>{" "}
+                      테이블을 확인한 뒤 다시 저장해 주세요.
+                    </span>
+                  </div>
+                ) : null}
+                {!isRemoteAppDataEnabled() && user ? (
+                  <div className="mx-auto mb-4 max-w-[1600px] rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-950">
+                    현재 이 브라우저는 <strong>로컬 저장만</strong> 사용 중입니다.
+                    Supabase에 쓰려면 배포 URL에서 접속하거나{" "}
+                    <code className="mx-0.5">NEXT_PUBLIC_SUPABASE_URL</code> 등이
+                    포함된 빌드가 필요합니다.
+                  </div>
+                ) : null}
                 <div className="mx-auto max-w-[1600px]">{children}</div>
               </main>
             </div>

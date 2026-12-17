@@ -56,10 +56,17 @@ export async function PUT(request: Request) {
     (body as { data?: AppData }).data ?? body,
   );
 
-  const saved = await saveAppDataRemote(parsed);
-  if (!saved) {
-    return NextResponse.json({ error: "Failed to save" }, { status: 500 });
+  try {
+    const saved = await saveAppDataRemote(parsed);
+    if (!saved) {
+      return NextResponse.json({ error: "Failed to save" }, { status: 500 });
+    }
+    return NextResponse.json({
+      data: saved,
+      syncedAt: new Date().toISOString(),
+    });
+  } catch (e) {
+    const message = e instanceof Error ? e.message : "Failed to save";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
-
-  return NextResponse.json({ data: saved });
 }

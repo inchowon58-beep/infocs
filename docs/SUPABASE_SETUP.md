@@ -80,7 +80,24 @@ JSON 안의 작은따옴표 `'` 가 많으면 [Supabase Table Editor](https://su
 
 ---
 
-## 3. 동작 확인
+## 3. Supabase에서 데이터가 어디에 있나
+
+입고처·분양·계약 등 **메뉴별 테이블은 없습니다.** 전부 한 줄입니다.
+
+| Table Editor | 설명 |
+|--------------|------|
+| `app_data` | **여기만 보면 됨** — `id` = `default` 행 1개 |
+| `payload` 열 | JSON 클릭 → `intakeSuppliers`, `adoptions`, `contractDocuments` … |
+
+예: 입고처 **봄봄** → `payload` → `intakeSuppliers` 배열 안 `{ "name": "봄봄", ... }`
+
+`app_settings` 는 예전 샘플용이라 **비어 있어도 정상**입니다.
+
+수정 후 **`updated_at`** 이 갱신되는지 확인하세요.
+
+---
+
+## 4. 동작 확인
 
 1. `.env.local` 설정 후 `npm run dev` 재시작
 2. 로그인 → 분양/계약 등 **한 건 수정**
@@ -89,7 +106,7 @@ JSON 안의 작은따옴표 `'` 가 많으면 [Supabase Table Editor](https://su
 
 ---
 
-## 4. 보안 참고
+## 5. 보안 참고
 
 - `service_role` 키는 **Next.js 서버(API)에만** 둡니다.
 - `app_data` 에 RLS 를 켜고 **정책을 안 붙였기 때문에** Supabase 대시보드/서비스 롤 외 **anon 키로는 읽기 불가**입니다.
@@ -97,7 +114,7 @@ JSON 안의 작은따옴표 `'` 가 많으면 [Supabase Table Editor](https://su
 
 ---
 
-## 5. 다음 단계 (원할 때)
+## 6. 다음 단계 (원할 때)
 
 - 고객 **서명 링크**: `contractDocuments` + 토큰 + 공개 `/sign/[token]` API (같은 `app_data` 또는 별도 테이블)
 - 도장/서명 **이미지**: Supabase Storage 로 분리 (JSON 용량 감소)

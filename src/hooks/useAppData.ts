@@ -5,6 +5,8 @@ import { appendAuditOnCommit } from "@/lib/audit-log";
 import { getAuditActor } from "@/lib/audit-actor";
 import { enforceCommitPermissions } from "@/lib/commit-permissions";
 import { isRemoteAppDataEnabled } from "@/lib/store/data-source";
+
+export { isRemoteAppDataEnabled };
 import {
   getServerSeed,
   invalidateAppDataCache,
@@ -25,11 +27,30 @@ let memoryData: AppData | null = null;
 let remoteLoadStarted = false;
 let remoteReady = !isRemoteAppDataEnabled();
 let saveQueue: Promise<void> = Promise.resolve();
+let lastSyncError: string | null = null;
+let lastSyncedAt: string | null = null;
+
+export const APP_DATA_SYNC_EVENT = "genipet-app-data-sync";
 
 const listeners: Array<() => void> = [];
 
+function emitSyncMeta() {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(
+      new CustomEvent(APP_DATA_SYNC_EVENT, {
+        detail: { error: lastSyncError, syncedAt: lastSyncedAt },
+      }),
+    );
+  }
+}
+
 function emit() {
   for (const l of listeners) l();
+  emitSyncMeta();
+}
+
+export function getAppDataSyncMeta() {
+  return { error: lastSyncError, syncedAt: lastSyncedAt };
 }
 
 function subscribe(listener: () => void) {
@@ -119,11 +140,26 @@ export function useAppData() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ data: normalized }),
         });
+        const json = (await res.json().catch(() => ({}))) as {
+          error?: string;
+          syncedAt?: string;
+        };
         if (!res.ok) {
-          console.error("[useAppData] remote save failed", res.status);
+          lastSyncError =
+            json.error ?? `서버 저장 실패 (${res.status})`;
+          lastSyncedAt = null;
+          console.error("[useAppData] remote save failed", res.status, json);
+          emitSyncMeta();
+          return;
         }
+        lastSyncError = null;
+        lastSyncedAt = json.syncedAt ?? new Date().toISOString();
+        emitSyncMeta();
       } catch (e) {
+        lastSyncError = "네트워크 오류로 서버에 저장하지 못했습니다.";
+        lastSyncedAt = null;
         console.error("[useAppData] remote save error", e);
+        emitSyncMeta();
       }
     });
   }, []);

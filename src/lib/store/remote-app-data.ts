@@ -37,16 +37,19 @@ export async function saveAppDataRemote(
   if (!sb) return null;
 
   const payload = normalizeAppData(data);
-  const { error } = await sb.from("app_data").upsert({
-    id: ROW_ID,
-    data_version: DATA_VERSION,
-    payload: payload as unknown as Record<string, unknown>,
-    updated_at: new Date().toISOString(),
-  });
+  const { error } = await sb.from("app_data").upsert(
+    {
+      id: ROW_ID,
+      data_version: DATA_VERSION,
+      payload: payload as unknown as Record<string, unknown>,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: "id" },
+  );
 
   if (error) {
-    console.error("[app_data] save failed", error.message);
-    return null;
+    console.error("[app_data] save failed", error.message, error.details);
+    throw new Error(error.message);
   }
 
   return payload;
