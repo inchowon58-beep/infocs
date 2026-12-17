@@ -2,7 +2,9 @@ import { NextResponse } from "next/server";
 import { validateCredentials } from "@/lib/auth/credentials";
 import { COOKIE_NAME, createSessionToken } from "@/lib/auth/jwt";
 import { createSeedData } from "@/lib/seed";
-import type { Employee } from "@/lib/types";
+import { loadAppDataRemote } from "@/lib/store/remote-app-data";
+import { isSupabaseServerConfigured } from "@/lib/supabase/admin";
+import type { AppData, Employee } from "@/lib/types";
 
 export async function POST(request: Request) {
   const body = (await request.json()) as {
@@ -14,10 +16,12 @@ export async function POST(request: Request) {
   const username = body.username?.trim() ?? "";
   const password = body.password ?? "";
 
-  const data =
-    body.employees && body.employees.length > 0
-      ? { ...createSeedData(), employees: body.employees }
-      : undefined;
+  let data: AppData | undefined;
+  if (isSupabaseServerConfigured()) {
+    data = (await loadAppDataRemote()) ?? undefined;
+  } else if (body.employees && body.employees.length > 0) {
+    data = { ...createSeedData(), employees: body.employees };
+  }
 
   const user = validateCredentials(username, password, data);
   if (!user) {

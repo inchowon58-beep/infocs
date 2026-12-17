@@ -1,19 +1,171 @@
 import { defaultIncentivePolicy } from "@/lib/adoption-economics";
+import { ensureCategoryRules } from "@/lib/incentive-rules";
+import { defaultVatScope } from "@/lib/tax-vat";
 import {
   defaultPromotions,
   migratePromotionsIfNeeded,
 } from "@/lib/default-promotions";
 import { normalizeSurrenderStatus } from "@/lib/surrender-status";
+import {
+  ensureContractTemplates,
+  mergeDefaultContractTemplates,
+} from "@/lib/default-contract-templates";
+import { normalizeContractVendor } from "@/lib/contract-vendor";
+import { ensurePhoneCallData } from "@/lib/phone-call-seed";
+import { normalizeStaffRole } from "@/lib/permissions";
 import type {
   AdoptionRecord,
   AppData,
+  Employee,
   HotelRecord,
+  IntakeSupplier,
   FixedExpenseRecord,
   LiveBroadcastMonthlyBonus,
+  PhoneCallDailyEntry,
+  PhoneInquiryCategory,
   PromotionRecord,
+  SalesPhone,
+  ContractDocument,
+  ContractDocumentStatus,
+  ContractKind,
+  ContractTemplate,
   SurrenderRecord,
   TaxSettings,
 } from "@/lib/types";
+
+const CONTRACT_STATUSES: ContractDocumentStatus[] = [
+  "draft",
+  "sent",
+  "signed",
+  "void",
+];
+
+function normalizeContractKind(kind: unknown): ContractKind {
+  if (kind === "surrender") return "surrender";
+  if (kind === "hotel") return "hotel";
+  return "adoption";
+}
+
+function normalizeContractTemplate(t: Partial<ContractTemplate>): ContractTemplate {
+  const kind = normalizeContractKind(t.kind);
+  return {
+    id: String(t.id ?? ""),
+    kind,
+    title: String(t.title ?? ""),
+    body: String(t.body ?? ""),
+    isActive: t.isActive !== false,
+    updatedAt: String(t.updatedAt ?? new Date().toISOString()),
+  };
+}
+
+function normalizeContractDocument(
+  d: Partial<ContractDocument>,
+): ContractDocument {
+  const status = CONTRACT_STATUSES.includes(
+    d.status as ContractDocumentStatus,
+  )
+    ? (d.status as ContractDocumentStatus)
+    : "draft";
+  const kind = normalizeContractKind(d.kind);
+  return {
+    id: String(d.id ?? ""),
+    templateId: String(d.templateId ?? ""),
+    kind,
+    status,
+    title: String(d.title ?? ""),
+    bodyRendered: String(d.bodyRendered ?? ""),
+    adoptionId: d.adoptionId ?? null,
+    surrenderId: d.surrenderId ?? null,
+    hotelId: d.hotelId ?? null,
+    customerName: String(d.customerName ?? ""),
+    customerPhone: String(d.customerPhone ?? ""),
+    customerAddress: String(d.customerAddress ?? ""),
+    amountSummary: String(d.amountSummary ?? ""),
+    createdAt: String(d.createdAt ?? new Date().toISOString()),
+    createdByUsername: String(d.createdByUsername ?? ""),
+    sentAt: d.sentAt ?? null,
+    signedAt: d.signedAt ?? null,
+    signatureDataUrl: d.signatureDataUrl ?? null,
+    signToken: d.signToken ?? null,
+    notes: String(d.notes ?? ""),
+  };
+}
+
+export function normalizeSalesPhone(
+  p: Partial<SalesPhone> & Pick<SalesPhone, "id">,
+): SalesPhone {
+  return {
+    id: p.id,
+    number: p.number ?? "",
+    label: p.label ?? "",
+    ownerUsername: p.ownerUsername ?? "",
+    isActive: p.isActive !== false,
+  };
+}
+
+export function normalizePhoneCallLog(
+  e: Partial<PhoneCallDailyEntry> & Pick<PhoneCallDailyEntry, "id">,
+): PhoneCallDailyEntry {
+  const category = e.category;
+  const cat: PhoneInquiryCategory =
+    category === "sales" ||
+    category === "surrender" ||
+    category === "rescue_adoption"
+      ? category
+      : "sales";
+  return {
+    id: e.id,
+    date: (e.date ?? "").slice(0, 10),
+    phoneId: e.phoneId ?? "",
+    category: cat,
+    callCount: Math.max(0, e.callCount ?? 0),
+    registeredByUsername: e.registeredByUsername ?? "",
+    updatedAt: e.updatedAt ?? new Date().toISOString(),
+  };
+}
+
+export function normalizeEmployee(
+  e: Partial<Employee> & Pick<Employee, "id">,
+  policy = defaultIncentivePolicy(),
+): Employee {
+  const role = normalizeStaffRole(e.role);
+  const draft: Employee = {
+    id: e.id,
+    username: e.username ?? "",
+    password: e.password ?? "",
+    role,
+    canWrite: role === "manager" ? true : e.canWrite !== false,
+    name: e.name ?? "",
+    title: e.title ?? "",
+    phone: e.phone ?? "",
+    hireDate: e.hireDate ?? "",
+    baseSalary: e.baseSalary ?? 0,
+    incentiveType: e.incentiveType ?? "margin_percent",
+    incentiveConfig: e.incentiveConfig ?? { marginPercent: 10 },
+    isActive: e.isActive !== false,
+  };
+  const categories = ensureCategoryRules(draft, policy);
+  return {
+    ...draft,
+    incentiveConfig: { ...draft.incentiveConfig, categories },
+  };
+}
+
+export function normalizeIntakeSupplier(
+  s: Partial<IntakeSupplier> & Pick<IntakeSupplier, "id">,
+): IntakeSupplier {
+  const days = Array.isArray(s.auctionDays)
+    ? (s.auctionDays as IntakeSupplier["auctionDays"])
+    : [];
+  return {
+    id: s.id,
+    name: s.name ?? "",
+    address: s.address ?? "",
+    phone: s.phone ?? "",
+    auctionDays: days,
+    notes: s.notes ?? "",
+  };
+}
 
 export function normalizeAdoption(
   a: Partial<AdoptionRecord> & Pick<AdoptionRecord, "id" | "species">,
@@ -25,7 +177,12 @@ export function normalizeAdoption(
     breed: a.breed ?? "",
     gender: a.gender ?? "",
     intakeDate: a.intakeDate ?? "",
+    supplierId: a.supplierId ?? null,
     source: a.source ?? "",
+    sourcePhone: a.sourcePhone ?? "",
+    sourceAddress: a.sourceAddress ?? "",
+    cageNo: a.cageNo ?? "",
+    color: a.color ?? "",
     kennelLocation: a.kennelLocation ?? "",
     costAmount: a.costAmount ?? 0,
     saleAmount: a.saleAmount ?? 0,
@@ -35,12 +192,16 @@ export function normalizeAdoption(
     productCost: a.productCost ?? 0,
     consultantName: a.consultantName ?? "",
     saleDate: a.saleDate ?? null,
+    saleType: a.saleType ?? null,
     sellerUsername: a.sellerUsername ?? null,
     sellerPhone: a.sellerPhone ?? "",
     customerName: a.customerName ?? "",
     customerPhone: a.customerPhone ?? "",
     customerAddress: a.customerAddress ?? "",
     paymentMethod: a.paymentMethod ?? null,
+    paymentCardAmount: a.paymentCardAmount ?? 0,
+    paymentCashAmount: a.paymentCashAmount ?? 0,
+    paymentTransferAmount: a.paymentTransferAmount ?? 0,
     notes: a.notes ?? "",
     aftercareRefund: a.aftercareRefund ?? false,
     aftercareRefundAmount: a.aftercareRefundAmount ?? 0,
@@ -101,6 +262,8 @@ export function normalizeHotel(h: Partial<HotelRecord> & Pick<HotelRecord, "id">
     totalAmount: h.totalAmount ?? 0,
     staffUsername: h.staffUsername ?? null,
     paymentMethod: h.paymentMethod ?? null,
+    paymentCashAmount: h.paymentCashAmount ?? 0,
+    paymentCardAmount: h.paymentCardAmount ?? 0,
     notes: h.notes ?? "",
   };
 }
@@ -149,21 +312,77 @@ export function normalizeSettings(
   settings: Partial<TaxSettings> | undefined,
   fallback: TaxSettings,
 ): TaxSettings {
+  const vatScope = defaultVatScope();
   return {
     ...fallback,
     ...settings,
+    vatRate: settings?.vatRate ?? fallback.vatRate ?? 10,
+    corporateTaxRate:
+      settings?.corporateTaxRate ?? fallback.corporateTaxRate ?? 9,
+    purchaseVatDeductible:
+      settings?.purchaseVatDeductible ?? fallback.purchaseVatDeductible ?? true,
+    adoptionPetSaleVatExempt:
+      settings?.adoptionPetSaleVatExempt ??
+      fallback.adoptionPetSaleVatExempt ??
+      vatScope.adoptionPetSaleVatExempt,
+    productSalesVatTaxable:
+      settings?.productSalesVatTaxable ??
+      fallback.productSalesVatTaxable ??
+      vatScope.productSalesVatTaxable,
+    safeMedicalVatTaxable:
+      settings?.safeMedicalVatTaxable ??
+      fallback.safeMedicalVatTaxable ??
+      vatScope.safeMedicalVatTaxable,
+    surrenderVatTaxable:
+      settings?.surrenderVatTaxable ??
+      fallback.surrenderVatTaxable ??
+      vatScope.surrenderVatTaxable,
+    hotelVatTaxable:
+      settings?.hotelVatTaxable ??
+      fallback.hotelVatTaxable ??
+      vatScope.hotelVatTaxable,
     incentivePolicy: {
       ...fallback.incentivePolicy,
       ...(settings?.incentivePolicy ?? {}),
+      productOnRevenuePercent:
+        settings?.incentivePolicy?.productOnRevenuePercent ??
+        fallback.incentivePolicy.productOnRevenuePercent,
     },
   };
 }
 
 export function normalizeAll(parsed: Partial<AppData>, defaults: AppData): AppData {
+  const settings = normalizeSettings(
+    parsed.settings as Partial<TaxSettings> | undefined,
+    defaults.settings,
+  );
+  const contractTemplates = mergeDefaultContractTemplates(
+    ensureContractTemplates(
+      Array.isArray(parsed.contractTemplates)
+        ? (parsed.contractTemplates as ContractTemplate[])
+        : defaults.contractTemplates,
+    ).map((t) => normalizeContractTemplate(t)),
+  );
+
   return {
-    employees: Array.isArray(parsed.employees)
+    contractVendor: normalizeContractVendor(
+      parsed.contractVendor ?? defaults.contractVendor,
+    ),
+    contractTemplates,
+    contractDocuments: (
+      Array.isArray(parsed.contractDocuments)
+        ? parsed.contractDocuments
+        : (defaults.contractDocuments ?? [])
+    ).map((d) => normalizeContractDocument(d as ContractDocument)),
+    intakeSuppliers: (
+      Array.isArray(parsed.intakeSuppliers)
+        ? parsed.intakeSuppliers
+        : (defaults.intakeSuppliers ?? [])
+    ).map((s) => normalizeIntakeSupplier(s as IntakeSupplier)),
+    employees: (Array.isArray(parsed.employees)
       ? parsed.employees
-      : defaults.employees,
+      : defaults.employees
+    ).map((e) => normalizeEmployee(e as Employee, settings.incentivePolicy)),
     adoptions: (Array.isArray(parsed.adoptions)
       ? parsed.adoptions
       : defaults.adoptions
@@ -201,9 +420,25 @@ export function normalizeAll(parsed: Partial<AppData>, defaults: AppData): AppDa
     adjustments: Array.isArray(parsed.adjustments)
       ? parsed.adjustments
       : defaults.adjustments,
-    settings: normalizeSettings(
-      parsed.settings as Partial<TaxSettings> | undefined,
-      defaults.settings,
-    ),
+    settings,
+    auditLogs: Array.isArray(parsed.auditLogs)
+      ? parsed.auditLogs
+      : (defaults.auditLogs ?? []),
+    ...(() => {
+      const ensured = ensurePhoneCallData(
+        Array.isArray(parsed.salesPhones)
+          ? (parsed.salesPhones as SalesPhone[])
+          : defaults.salesPhones,
+        Array.isArray(parsed.phoneCallLogs)
+          ? (parsed.phoneCallLogs as PhoneCallDailyEntry[])
+          : defaults.phoneCallLogs,
+      );
+      return {
+        salesPhones: ensured.salesPhones.map((p) => normalizeSalesPhone(p)),
+        phoneCallLogs: ensured.phoneCallLogs.map((e) =>
+          normalizePhoneCallLog(e),
+        ),
+      };
+    })(),
   };
 }

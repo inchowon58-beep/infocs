@@ -4,8 +4,9 @@ import type { SessionUser } from "../types";
 export const COOKIE_NAME = "genipet_session";
 
 function getSecret(): Uint8Array {
-  const secret =
-    process.env.AUTH_SECRET ?? "dev-only-secret-change-in-production";
+  const secret = (
+    process.env.AUTH_SECRET ?? "dev-only-secret-change-in-production"
+  ).trim();
   return new TextEncoder().encode(secret);
 }
 
@@ -27,7 +28,7 @@ export async function verifySessionToken(
     const name = payload.name;
     if (
       typeof username !== "string" ||
-      (role !== "master" && role !== "employee") ||
+      (role !== "master" && role !== "manager" && role !== "employee") ||
       typeof name !== "string"
     ) {
       return null;

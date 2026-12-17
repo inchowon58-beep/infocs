@@ -12,8 +12,11 @@ export default function AppShellLayout({
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center text-sm text-slate-500">
-          로딩 중…
+        <div className="app-canvas flex min-h-screen items-center justify-center">
+          <p className="flex items-center gap-3 rounded-2xl border border-slate-200/80 bg-white px-6 py-4 text-sm font-medium text-slate-600 shadow-lg">
+            <span className="h-4 w-4 animate-spin rounded-full border-2 border-indigo-600 border-t-transparent" />
+            로딩 중…
+          </p>
         </div>
       }
     >

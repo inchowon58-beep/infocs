@@ -10,7 +10,7 @@ export function Card({
   return (
     <div
       className={clsx(
-        "rounded-lg border border-slate-200 bg-white shadow-sm",
+        "surface-card overflow-hidden",
         className,
       )}
     >
@@ -22,13 +22,22 @@ export function Card({
 export function CardHeader({
   title,
   action,
+  description,
 }: {
   title: string;
   action?: React.ReactNode;
+  description?: string;
 }) {
   return (
-    <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
-      <h2 className="text-sm font-semibold text-slate-900">{title}</h2>
+    <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100/80 bg-gradient-to-b from-slate-50/50 to-transparent px-5 py-4">
+      <div>
+        <h2 className="text-sm font-semibold tracking-tight text-slate-900">
+          {title}
+        </h2>
+        {description ? (
+          <p className="mt-0.5 text-xs text-slate-500">{description}</p>
+        ) : null}
+      </div>
       {action}
     </div>
   );

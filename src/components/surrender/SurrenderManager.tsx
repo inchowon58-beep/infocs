@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useMemo, useState } from "react";
 import { PageToolbar } from "@/components/PageToolbar";
@@ -7,6 +7,9 @@ import { Card } from "@/components/ui/Card";
 import { Input, Label, Select, Textarea } from "@/components/ui/Input";
 import { Modal } from "@/components/ui/Modal";
 import { useAppData } from "@/hooks/useAppData";
+import { useListPagination } from "@/hooks/useListPagination";
+import { ListPaginationBar } from "@/components/ui/ListPagination";
+import { MobileRecordCard } from "@/components/ui/MobileRecordCard";
 import { calcSurrenderNet, isInMonth } from "@/lib/calculations";
 import { exportToCsv, exportToXlsx } from "@/lib/export";
 import { formatCurrency, formatDate, speciesLabel } from "@/lib/format";
@@ -16,7 +19,11 @@ import {
   normalizeSurrenderStatus,
 } from "@/lib/surrender-status";
 import { newId } from "@/lib/store/storage";
-import { useSession } from "@/components/layout/AppShell";
+import { useSession, useStaffProfile } from "@/components/layout/AppShell";
+import {
+  canManageAllRecords,
+  canWriteOperational,
+} from "@/lib/permissions";
 import type { Species, SurrenderRecord } from "@/lib/types";
 
 const blank = (): SurrenderRecord => ({
@@ -41,8 +48,11 @@ const blank = (): SurrenderRecord => ({
 
 export function SurrenderManager() {
   const user = useSession();
+  const staff = useStaffProfile();
   const userRole = user?.role;
   const userName = user?.username ?? "";
+  const canWrite = canWriteOperational(user, staff);
+  const canManage = canManageAllRecords(user);
   const { data, ready, commit } = useAppData();
   const now = new Date();
   const [year, setYear] = useState(now.getFullYear());
@@ -68,6 +78,8 @@ export function SurrenderManager() {
     });
   }, [data, year, month, search, userRole, userName]);
 
+  const listPagination = useListPagination(rows);
+
   function openNew() {
     setForm({
       ...blank(),
@@ -77,8 +89,13 @@ export function SurrenderManager() {
     setModal(true);
   }
 
+  function openEdit(row: SurrenderRecord) {
+    setForm({ ...row });
+    setModal(true);
+  }
+
   function save() {
-    if (!data) return;
+    if (!data || !canWrite) return;
     const next = { ...form };
     if (!next.id) next.id = newId();
     const list = [...data.surrenders];
@@ -90,7 +107,7 @@ export function SurrenderManager() {
   }
 
   function remove(id: string) {
-    if (!data || userRole !== "master") return;
+    if (!data || !canManage) return;
     if (!confirm("삭제?")) return;
     commit({ ...data, surrenders: data.surrenders.filter((s) => s.id !== id) });
   }
@@ -111,18 +128,69 @@ export function SurrenderManager() {
 
   return (
     <div>
-      <h1 className="mb-4 text-lg font-bold">파양 관리</h1>
+      <h1 className="page-heading mb-4">파양 관리</h1>
+      {!canWrite ? (
+        <p className="mb-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          작성·수정 권한이 없습니다. 조회만 가능합니다.
+        </p>
+      ) : null}
       <PageToolbar
         year={year}
         month={month}
         onMonthChange={(y, m) => { setYear(y); setMonth(m); }}
         search={search}
         onSearchChange={setSearch}
-        onAdd={openNew}
+        onAdd={canWrite ? openNew : undefined}
         onExportCsv={() => exportToCsv("surrenders.csv", exportRows)}
         onExportXlsx={() => void exportToXlsx("surrenders.xlsx", exportRows)}
       />
-      <Card className="overflow-hidden">
+      <div className="space-y-3 md:hidden">
+        {listPagination.pagedItems.map((s) => (
+          <MobileRecordCard
+            key={s.id}
+            title={s.petName}
+            subtitle={`${s.breed} · ${speciesLabel(s.species)}`}
+            onClick={() => openEdit(s)}
+            badge={
+              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
+                {normalizeSurrenderStatus(s.status)}
+              </span>
+            }
+            meta={[
+              { label: "접수일", value: formatDate(s.intakeDate) },
+              { label: "관리비", value: formatCurrency(s.managementFee) },
+              {
+                label: "순수익",
+                value: formatCurrency(
+                  calcSurrenderNet(s.managementFee, s.extraCost),
+                ),
+              },
+              {
+                label: "담당",
+                value: employeeDisplayName(data, s.staffUsername),
+              },
+            ]}
+            actions={
+              canManage ? (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  type="button"
+                  className="text-red-600"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    remove(s.id);
+                  }}
+                >
+                  삭제
+                </Button>
+              ) : undefined
+            }
+          />
+        ))}
+        <ListPaginationBar pagination={listPagination} />
+      </div>
+      <Card className="hidden overflow-hidden md:block">
         <div className="overflow-x-auto">
           <table className="data-table min-w-full">
             <thead>
@@ -139,7 +207,7 @@ export function SurrenderManager() {
               </tr>
             </thead>
             <tbody>
-              {rows.map((s) => (
+              {listPagination.pagedItems.map((s) => (
                 <tr key={s.id}>
                   <td>{formatDate(s.intakeDate)}</td>
                   <td>{s.petName}</td>
@@ -150,8 +218,10 @@ export function SurrenderManager() {
                   <td>{normalizeSurrenderStatus(s.status)}</td>
                   <td>{employeeDisplayName(data, s.staffUsername)}</td>
                   <td>
-                    <Button size="sm" variant="secondary" type="button" onClick={() => { setForm({ ...s }); setModal(true); }}>수정</Button>
-                    {user.role === "master" ? (
+                    {canWrite ? (
+                    <Button size="sm" variant="secondary" type="button" onClick={() => openEdit(s)}>수정</Button>
+                    ) : null}
+                    {canManage ? (
                       <Button size="sm" variant="ghost" className="ml-1 text-red-600" type="button" onClick={() => remove(s.id)}>삭제</Button>
                     ) : null}
                   </td>
@@ -160,6 +230,7 @@ export function SurrenderManager() {
             </tbody>
           </table>
         </div>
+        <ListPaginationBar pagination={listPagination} />
       </Card>
       <Modal open={modal} title="파양 접수" onClose={() => setModal(false)} wide>
         <div className="grid gap-3 sm:grid-cols-2">
@@ -177,7 +248,7 @@ export function SurrenderManager() {
           <div><Label>파양 관리비</Label><Input type="number" value={form.managementFee || ""} onChange={(e) => setForm({ ...form, managementFee: Number(e.target.value) })} /></div>
           <div><Label>추가 원가</Label><Input type="number" value={form.extraCost || ""} onChange={(e) => setForm({ ...form, extraCost: Number(e.target.value) })} /></div>
           <div className="sm:col-span-2 text-sm">순수익: {formatCurrency(net)}</div>
-          <div><Label>담당</Label><Select value={form.staffUsername ?? ""} onChange={(e) => setForm({ ...form, staffUsername: e.target.value || null })} disabled={user.role === "employee"}>{employees.map((e) => <option key={e.username} value={e.username}>{e.name}</option>)}</Select></div>
+          <div><Label>담당</Label><Select value={form.staffUsername ?? ""} onChange={(e) => setForm({ ...form, staffUsername: e.target.value || null })} disabled={!canManage}>{employees.map((e) => <option key={e.username} value={e.username}>{e.name}</option>)}</Select></div>
           <div>
             <Label>상태</Label>
             <Select

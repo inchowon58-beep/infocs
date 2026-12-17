@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useMemo, useState } from "react";
 import { PageToolbar } from "@/components/PageToolbar";
@@ -7,6 +7,8 @@ import { Card, CardHeader } from "@/components/ui/Card";
 import { Input, Label, Select, Textarea } from "@/components/ui/Input";
 import { Modal } from "@/components/ui/Modal";
 import { useAppData } from "@/hooks/useAppData";
+import { useListPagination } from "@/hooks/useListPagination";
+import { ListPaginationBar } from "@/components/ui/ListPagination";
 import { isInMonth, monthDashboardTotals } from "@/lib/calculations";
 import { exportToCsv, exportToXlsx } from "@/lib/export";
 import {
@@ -16,6 +18,10 @@ import {
 import { formatCurrency, formatDate } from "@/lib/format";
 import { newId } from "@/lib/store/storage";
 import { useSession } from "@/components/layout/AppShell";
+import {
+  canEditFixedExpenses,
+  canEditVariableExpenses,
+} from "@/lib/permissions";
 import type {
   ExpenseCategory,
   ExpenseRecord,
@@ -55,7 +61,6 @@ const blankFixed = (): FixedExpenseRecord => ({
 
 export function ExpenseManager() {
   const user = useSession();
-  const userRole = user?.role;
   const { data, ready, commit } = useAppData();
   const now = new Date();
   const [year, setYear] = useState(now.getFullYear());
@@ -105,7 +110,7 @@ export function ExpenseManager() {
   }
 
   function saveFixed() {
-    if (!data) return;
+    if (!data || !canEditFixedExpenses(user)) return;
     const next = { ...fixedForm };
     if (!next.id) next.id = newId();
     const list = [...(data.fixedExpenses ?? [])];
@@ -117,13 +122,13 @@ export function ExpenseManager() {
   }
 
   function remove(id: string) {
-    if (!data || userRole !== "master") return;
+    if (!data || !canEditVariableExpenses(user)) return;
     if (!confirm("삭제?")) return;
     commit({ ...data, expenses: data.expenses.filter((e) => e.id !== id) });
   }
 
   function removeFixed(id: string) {
-    if (!data || userRole !== "master") return;
+    if (!data || !canEditFixedExpenses(user)) return;
     if (!confirm("고정비 항목을 삭제하시겠습니까?")) return;
     commit({
       ...data,
@@ -151,16 +156,24 @@ export function ExpenseManager() {
     비고: e.notes,
   }));
 
+  const allFixedTemplates = useMemo(
+    () => data?.fixedExpenses ?? [],
+    [data],
+  );
+  const variablePagination = useListPagination(rows);
+  const fixedMonthPagination = useListPagination(fixedRows);
+  const fixedAllPagination = useListPagination(allFixedTemplates);
+
   if (!user) return <p className="text-sm text-slate-500">세션 확인 중…</p>;
   if (!ready || !data) return <p className="text-sm text-slate-500">로딩 중…</p>;
 
-  const canEdit = userRole === "master";
-  const allFixedTemplates = data.fixedExpenses ?? [];
+  const canEditVariable = canEditVariableExpenses(user);
+  const canEditFixed = canEditFixedExpenses(user);
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <h1 className="text-lg font-bold">비용 및 지출 관리</h1>
+        <h1 className="page-heading">비용 및 지출 관리</h1>
         <p className="text-sm text-slate-600">
           {year}년 {month}월 지출 합계:{" "}
           <span className="font-semibold text-slate-900">
@@ -183,7 +196,7 @@ export function ExpenseManager() {
         search={search}
         onSearchChange={setSearch}
         onAdd={
-          canEdit
+          canEditVariable
             ? () => {
                 setForm({ ...blank(), id: newId() });
                 setModal(true);
@@ -212,18 +225,18 @@ export function ExpenseManager() {
                 <th>내역</th>
                 <th>금액</th>
                 <th>결제</th>
-                {canEdit ? <th></th> : null}
+                {canEditVariable ? <th></th> : null}
               </tr>
             </thead>
             <tbody>
-              {rows.map((e) => (
+              {variablePagination.pagedItems.map((e) => (
                 <tr key={e.id}>
                   <td>{formatDate(e.expenseDate)}</td>
                   <td>{e.category}</td>
                   <td>{e.description}</td>
                   <td>{formatCurrency(e.amount)}</td>
                   <td>{e.paymentType}</td>
-                  {canEdit ? (
+                  {canEditVariable ? (
                     <td>
                       <Button
                         size="sm"
@@ -252,13 +265,14 @@ export function ExpenseManager() {
             </tbody>
           </table>
         </div>
+        <ListPaginationBar pagination={variablePagination} />
       </Card>
 
       <Card className="overflow-hidden border-l-4 border-l-violet-500">
         <CardHeader
           title="고정비 (매월 자동 반영)"
           action={
-            canEdit ? (
+            canEditFixed ? (
               <Button
                 size="sm"
                 type="button"
@@ -298,7 +312,7 @@ export function ExpenseManager() {
                   </td>
                 </tr>
               ) : (
-                fixedRows.map((e) => (
+                fixedMonthPagination.pagedItems.map((e) => (
                   <tr key={e.id} className="bg-violet-50/50">
                     <td>{e.category}</td>
                     <td>{e.description}</td>
@@ -309,6 +323,7 @@ export function ExpenseManager() {
               )}
             </tbody>
           </table>
+          <ListPaginationBar pagination={fixedMonthPagination} className="mb-4 rounded-lg" />
 
           <p className="mb-2 text-sm font-medium text-slate-700">
             등록된 고정비 전체 ({allFixedTemplates.length}건)
@@ -323,11 +338,11 @@ export function ExpenseManager() {
                 <th>시작</th>
                 <th>종료</th>
                 <th>이번 달</th>
-                {canEdit ? <th></th> : null}
+                {canEditFixed ? <th></th> : null}
               </tr>
             </thead>
             <tbody>
-              {allFixedTemplates.map((e) => {
+              {fixedAllPagination.pagedItems.map((e) => {
                 const applies = fixedExpenseAppliesToMonth(e, year, month);
                 return (
                   <tr key={e.id}>
@@ -340,7 +355,7 @@ export function ExpenseManager() {
                       {e.effectiveTo ? formatDate(e.effectiveTo) : "-"}
                     </td>
                     <td>{applies ? "반영" : "-"}</td>
-                    {canEdit ? (
+                    {canEditFixed ? (
                       <td>
                         <Button
                           size="sm"
@@ -369,11 +384,13 @@ export function ExpenseManager() {
               })}
             </tbody>
           </table>
+          <ListPaginationBar pagination={fixedAllPagination} />
         </div>
       </Card>
 
-      {canEdit ? (
+      {canEditVariable || canEditFixed ? (
         <>
+          {canEditVariable ? (
           <Modal open={modal} title="지출 등록" onClose={() => setModal(false)}>
             <div className="space-y-3">
               <div>
@@ -456,7 +473,9 @@ export function ExpenseManager() {
               </Button>
             </div>
           </Modal>
+          ) : null}
 
+          {canEditFixed ? (
           <Modal
             open={fixedModal}
             title="고정비 등록"
@@ -569,12 +588,19 @@ export function ExpenseManager() {
               </Button>
             </div>
           </Modal>
+          ) : null}
         </>
-      ) : (
+      ) : null}
+      {!canEditVariable && !canEditFixed ? (
         <p className="text-sm text-slate-500">
-          지출·고정비 등록은 마스터 관리자만 가능합니다.
+          이 화면은 마스터·매니저만 접근할 수 있습니다.
         </p>
-      )}
+      ) : null}
+      {canEditVariable && !canEditFixed ? (
+        <p className="text-sm text-slate-500">
+          고정비 등록·수정은 마스터 관리자만 가능합니다.
+        </p>
+      ) : null}
     </div>
   );
 }

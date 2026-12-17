@@ -1,48 +1,16 @@
 "use client";
 
 import { clsx } from "clsx";
-import {
-  BarChart3,
-  Building2,
-  Cat,
-  Dog,
-  FileSpreadsheet,
-  HeartCrack,
-  LayoutDashboard,
-  LogOut,
-  Package,
-  Users,
-  Wallet,
-} from "lucide-react";
+import { LogOut, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { navFor, pathnameMatches } from "@/lib/nav-config";
 import type { SessionUser } from "@/lib/types";
-
-const masterNav = [
-  { href: "/dashboard", label: "종합 대시보드", icon: LayoutDashboard },
-  { href: "/adoptions/dog", label: "강아지분양", icon: Dog },
-  { href: "/adoptions/cat", label: "고양이분양", icon: Cat },
-  { href: "/hotel", label: "호텔관리", icon: Building2 },
-  { href: "/inventory", label: "재고관리", icon: Package },
-  { href: "/surrender", label: "파양관리", icon: HeartCrack },
-  { href: "/expenses", label: "비용/지출", icon: Wallet },
-  { href: "/employees", label: "직원·급여설정", icon: Users },
-  { href: "/reports", label: "세무/순수익", icon: FileSpreadsheet },
-];
-
-const employeeNav = [
-  { href: "/my", label: "내 급여·실적", icon: BarChart3 },
-  { href: "/adoptions/dog", label: "강아지분양", icon: Dog },
-  { href: "/adoptions/cat", label: "고양이분양", icon: Cat },
-  { href: "/hotel", label: "호텔관리", icon: Building2 },
-  { href: "/inventory", label: "재고관리", icon: Package },
-  { href: "/surrender", label: "파양관리", icon: HeartCrack },
-];
 
 export function Sidebar({ user }: { user: SessionUser }) {
   const pathname = usePathname();
   const router = useRouter();
-  const nav = user.role === "master" ? masterNav : employeeNav;
+  const nav = navFor(user);
 
   async function logout() {
     await fetch("/api/auth/logout", { method: "POST" });
@@ -51,45 +19,70 @@ export function Sidebar({ user }: { user: SessionUser }) {
   }
 
   return (
-    <aside className="flex w-56 shrink-0 flex-col border-r border-slate-200 bg-slate-50">
-      <div className="border-b border-slate-200 px-4 py-4">
-        <p className="text-xs font-medium text-blue-700">지니펫 내부 ERP</p>
-        <p className="mt-1 text-sm font-semibold text-slate-900">
-          {user.name}
-        </p>
-        <p className="text-xs text-slate-500">{user.username}</p>
+    <aside className="hidden w-[17rem] shrink-0 flex-col border-r border-[var(--sidebar-border)] bg-[var(--sidebar-bg)] text-[var(--sidebar-text)] md:flex">
+      <div className="border-b border-[var(--sidebar-border)] px-5 py-5">
+        <div className="flex items-center gap-2.5">
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 shadow-lg shadow-indigo-900/40">
+            <Sparkles className="h-4 w-4 text-white" />
+          </span>
+          <div>
+            <p className="text-sm font-semibold tracking-tight text-white">
+              지니펫 ERP
+            </p>
+            <p className="text-[10px] font-medium uppercase tracking-widest text-slate-500">
+              Operations
+            </p>
+          </div>
+        </div>
+        <div className="mt-4 rounded-xl border border-white/[0.06] bg-white/[0.03] px-3 py-2.5">
+          <p className="truncate text-sm font-medium text-slate-200">
+            {user.name}
+          </p>
+          <p className="truncate text-xs text-slate-500">{user.username}</p>
+        </div>
       </div>
-      <nav className="flex-1 space-y-0.5 p-2">
+      <nav className="main-scroll flex-1 space-y-0.5 overflow-y-auto p-3">
         {nav.map((item) => {
-          const active =
-            pathname === item.href ||
-            pathname.startsWith(`${item.href}/`) ||
-            (item.href === "/inventory" && pathname.startsWith("/inventory"));
+          const active = pathnameMatches(pathname, item.href);
           const Icon = item.icon;
           return (
             <Link
               key={item.href}
               href={item.href}
               className={clsx(
-                "flex items-center gap-2 rounded-md px-3 py-2 text-sm",
+                "group flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] transition-all duration-200",
                 active
-                  ? "bg-white font-medium text-blue-800 shadow-sm ring-1 ring-slate-200"
-                  : "text-slate-600 hover:bg-white/80",
+                  ? "bg-white/[0.08] font-medium text-[var(--sidebar-text-active)] shadow-inner ring-1 ring-white/10"
+                  : "hover:bg-white/[0.04] hover:text-slate-200",
               )}
             >
-              <Icon className="h-4 w-4 shrink-0" />
+              <span
+                className={clsx(
+                  "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-colors",
+                  active
+                    ? "bg-indigo-500/20 text-indigo-300"
+                    : "bg-white/[0.04] text-slate-500 group-hover:text-slate-300",
+                )}
+              >
+                <Icon className="h-4 w-4" />
+              </span>
               {item.label}
+              {active ? (
+                <span className="ml-auto h-1.5 w-1.5 rounded-full bg-[var(--gold)]" />
+              ) : null}
             </Link>
           );
         })}
       </nav>
-      <div className="p-2">
+      <div className="border-t border-[var(--sidebar-border)] p-3">
         <button
           type="button"
           onClick={logout}
-          className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm text-slate-600 hover:bg-white"
+          className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] text-slate-400 transition-colors hover:bg-white/[0.04] hover:text-slate-200"
         >
-          <LogOut className="h-4 w-4" />
+          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/[0.04]">
+            <LogOut className="h-4 w-4" />
+          </span>
           로그아웃
         </button>
       </div>

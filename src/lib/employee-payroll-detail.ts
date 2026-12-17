@@ -1,11 +1,17 @@
 import { calcAdoptionDealEconomics } from "./adoption-economics";
 import {
   adjustmentForMonth,
-  calcIncentiveExcludingAdoption,
+  calcTotalEmployeeIncentive,
   employeeMonthStats,
   isInMonth,
   proratedBaseSalary,
 } from "./calculations";
+import {
+  asMoney,
+  calcHotelIncentive,
+  calcSurrenderIncentive,
+  roundMoney,
+} from "./employee-incentive-labels";
 import { employeeLiveBroadcastMonthlyBonus } from "./promotions";
 import { resolveAdoptionSeller } from "./staff";
 import type {
@@ -35,6 +41,8 @@ export interface EmployeePayrollDetail {
   incentiveProduct: number;
   incentiveSafeMedical: number;
   incentiveDealTotal: number;
+  incentiveHotel: number;
+  incentiveSurrender: number;
   incentiveOther: number;
   otherIncentiveDescription: string;
   incentiveTotal: number;
@@ -43,20 +51,8 @@ export interface EmployeePayrollDetail {
   totalGross: number;
 }
 
-function otherIncentiveDescription(employee: Employee): string {
-  const cfg = employee.incentiveConfig;
-  switch (employee.incentiveType) {
-    case "margin_percent":
-      return cfg.useRevenueForPercent
-        ? `호텔·파양 등 매출 ${cfg.marginPercent ?? 0}%`
-        : `호텔·파양 등 마진 ${cfg.marginPercent ?? 0}%`;
-    case "per_sale":
-      return "분양 건당 정액(건별 인센으로 분양 반영)";
-    case "tiered_revenue":
-      return "호텔·파양 등 매출 구간별 %";
-    default:
-      return "기타 인센티브";
-  }
+function otherIncentiveDescription(): string {
+  return "카테고리별 인센티브 설정 적용";
 }
 
 export function buildEmployeePayrollDetail(
@@ -67,9 +63,6 @@ export function buildEmployeePayrollDetail(
 ): EmployeePayrollDetail {
   const stats = employeeMonthStats(data, employee.username, year, month);
   const adoptions: AdoptionDealLine[] = [];
-  let incentiveAdoption = 0;
-  let incentiveProduct = 0;
-  let incentiveSafeMedical = 0;
 
   for (const a of data.adoptions) {
     if (!a.saleDate || !isInMonth(a.saleDate, year, month)) continue;
@@ -77,10 +70,19 @@ export function buildEmployeePayrollDetail(
     if (seller?.username !== employee.username) continue;
     const economics = calcAdoptionDealEconomics(a, data);
     adoptions.push({ record: a, economics });
-    incentiveAdoption += economics.adoptionIncentive;
-    incentiveProduct += economics.productIncentive;
-    incentiveSafeMedical += economics.safeMedicalIncentive;
   }
+
+  let incentiveAdoption = 0;
+  let incentiveProduct = 0;
+  let incentiveSafeMedical = 0;
+  for (const { economics } of adoptions) {
+    incentiveAdoption += asMoney(economics.adoptionIncentive);
+    incentiveProduct += asMoney(economics.productIncentive);
+    incentiveSafeMedical += asMoney(economics.safeMedicalIncentive);
+  }
+  incentiveAdoption = roundMoney(incentiveAdoption);
+  incentiveProduct = roundMoney(incentiveProduct);
+  incentiveSafeMedical = roundMoney(incentiveSafeMedical);
 
   const hotels = data.hotels.filter(
     (h) =>
@@ -93,17 +95,27 @@ export function buildEmployeePayrollDetail(
       isInMonth(s.intakeDate, year, month),
   );
 
-  const incentiveDealTotal =
-    incentiveAdoption + incentiveProduct + incentiveSafeMedical;
-  const incentiveOther = calcIncentiveExcludingAdoption(employee, stats);
-  const promotionMonthlyBonus = employeeLiveBroadcastMonthlyBonus(
-    data,
-    employee.username,
-    year,
-    month,
+  const incentiveDealTotal = roundMoney(
+    incentiveAdoption + incentiveProduct + incentiveSafeMedical,
   );
-  const incentiveTotal =
-    incentiveDealTotal + incentiveOther + promotionMonthlyBonus;
+  const incentiveHotel = roundMoney(
+    calcHotelIncentive(employee, data, stats),
+  );
+  const incentiveSurrender = roundMoney(
+    calcSurrenderIncentive(employee, data, stats),
+  );
+  const incentiveOther = 0;
+  const promotionMonthlyBonus = roundMoney(
+    employeeLiveBroadcastMonthlyBonus(
+      data,
+      employee.username,
+      year,
+      month,
+    ),
+  );
+  const incentiveTotal = roundMoney(
+    calcTotalEmployeeIncentive(data, employee, year, month),
+  );
   const manualAdjustment = adjustmentForMonth(
     data.adjustments,
     employee.username,
@@ -111,13 +123,15 @@ export function buildEmployeePayrollDetail(
     month,
   );
   const proratedBase = proratedBaseSalary(employee.baseSalary, year, month);
-  const totalGross = proratedBase + incentiveTotal + manualAdjustment;
+  const totalGross = roundMoney(
+    roundMoney(proratedBase) + incentiveTotal + roundMoney(manualAdjustment),
+  );
 
   return {
     year,
     month,
-    baseSalaryMonthly: employee.baseSalary,
-    proratedBase,
+    baseSalaryMonthly: roundMoney(employee.baseSalary),
+    proratedBase: roundMoney(proratedBase),
     stats,
     adoptions,
     hotels,
@@ -126,11 +140,13 @@ export function buildEmployeePayrollDetail(
     incentiveProduct,
     incentiveSafeMedical,
     incentiveDealTotal,
+    incentiveHotel,
+    incentiveSurrender,
     incentiveOther,
-    otherIncentiveDescription: otherIncentiveDescription(employee),
+    otherIncentiveDescription: otherIncentiveDescription(),
     incentiveTotal,
     promotionMonthlyBonus,
-    manualAdjustment,
+    manualAdjustment: roundMoney(manualAdjustment),
     totalGross,
   };
 }

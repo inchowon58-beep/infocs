@@ -5,7 +5,7 @@ export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElem
   return (
     <input
       className={clsx(
-        "w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600",
+        "w-full rounded-lg border border-slate-200/90 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-sm shadow-slate-900/5 outline-none transition-all placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20",
         className,
       )}
       {...props}
@@ -23,7 +23,7 @@ export function Label({
   return (
     <label
       htmlFor={htmlFor}
-      className="mb-1 block text-xs font-medium text-slate-600"
+      className="mb-1.5 block text-xs font-medium text-slate-600"
     >
       {children}
     </label>
@@ -38,7 +38,7 @@ export function Select({
   return (
     <select
       className={clsx(
-        "w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600",
+        "w-full rounded-lg border border-slate-200/90 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-sm shadow-slate-900/5 outline-none transition-all focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20",
         className,
       )}
       {...props}
@@ -55,10 +55,9 @@ export function Textarea({
   return (
     <textarea
       className={clsx(
-        "w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600",
+        "w-full rounded-lg border border-slate-200/90 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-sm outline-none transition-all focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20",
         className,
       )}
-      rows={3}
       {...props}
     />
   );

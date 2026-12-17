@@ -1,36 +1,75 @@
-export type UserRole = "master" | "employee";
+export type UserRole = "master" | "manager" | "employee";
+
+/** 직원 계정 역할 (마스터는 로그인 계정만 해당) */
+export type StaffRole = "employee" | "manager";
 
 export type Species = "dog" | "cat";
 
-export type PaymentMethod = "card" | "cash" | "transfer";
+export type PaymentMethod = "card" | "cash" | "transfer" | "cash_card";
 
-export type IncentiveType = "margin_percent" | "per_sale" | "tiered_revenue";
+/** 분양 시 인도 방식 */
+export type AdoptionSaleType = "delivery" | "visit";
 
-export interface TieredRate {
-  minRevenue: number;
-  percent: number;
+export type WeekdayKey =
+  | "mon"
+  | "tue"
+  | "wed"
+  | "thu"
+  | "fri"
+  | "sat"
+  | "sun";
+
+export interface IntakeSupplier {
+  id: string;
+  name: string;
+  address: string;
+  phone: string;
+  /** 경매 진행 요일 (복수 선택) */
+  auctionDays: WeekdayKey[];
+  notes: string;
 }
 
+/** @deprecated 카테고리별 categories 사용. 마이그레이션용만 유지 */
+export type IncentiveType = "margin_percent" | "per_sale" | "tiered_revenue";
+
+export type CategoryIncentiveMode =
+  | "per_unit"
+  | "margin_percent"
+  | "revenue_percent";
+
+export interface CategoryIncentiveRule {
+  mode: CategoryIncentiveMode;
+  value: number;
+}
+
+export type IncentiveCategoryKey =
+  | "adoption"
+  | "product"
+  | "safeMedical"
+  | "hotel"
+  | "surrender";
+
 export interface IncentiveConfig {
-  /** margin_percent */
+  /** 카테고리별 인센티브 방식·값 */
+  categories?: Partial<
+    Record<IncentiveCategoryKey, CategoryIncentiveRule>
+  >;
+  /** @deprecated — categories로 이전 */
   marginPercent?: number;
-  /** per_sale */
   amountPerSale?: number;
-  /** tiered_revenue */
-  tiers?: TieredRate[];
-  /** optional: use revenue instead of margin for percent mode */
+  tiers?: { minRevenue: number; percent: number }[];
   useRevenueForPercent?: boolean;
-  /** 분양 마진 대비 인센티브 % (미설정 시 전역 정책) */
   adoptionIncentivePercent?: number;
-  /** 용품 마진 대비 인센티브 % */
   productIncentivePercent?: number;
-  /** 안심메디컬 금액 대비 인센티브 % */
+  productIncentiveOnRevenuePercent?: number;
   safeMedicalIncentivePercent?: number;
 }
 
 export interface IncentivePolicySettings {
   adoptionOnMarginPercent: number;
   productOnMarginPercent: number;
+  /** 용품 매출액 대비 인센티브 % */
+  productOnRevenuePercent: number;
   safeMedicalOnAmountPercent: number;
 }
 
@@ -38,7 +77,9 @@ export interface Employee {
   id: string;
   username: string;
   password: string;
-  role: UserRole;
+  role: StaffRole;
+  /** 일반 직원: 마스터가 부여. 매니저는 항상 편집 가능 */
+  canWrite: boolean;
   name: string;
   title: string;
   phone: string;
@@ -56,7 +97,14 @@ export interface AdoptionRecord {
   breed: string;
   gender: string;
   intakeDate: string;
+  /** 등록된 입고처 id (선택 시 주소·연락처 자동) */
+  supplierId: string | null;
   source: string;
+  sourcePhone: string;
+  sourceAddress: string;
+  /** 장번호 */
+  cageNo: string;
+  color: string;
   kennelLocation: string;
   costAmount: number;
   saleAmount: number;
@@ -69,12 +117,17 @@ export interface AdoptionRecord {
   /** 엑셀 상담자명 (담당 미연동 시 표시) */
   consultantName: string;
   saleDate: string | null;
+  /** 배송 / 방문 (분양 완료 시) */
+  saleType: AdoptionSaleType | null;
   sellerUsername: string | null;
   sellerPhone: string;
   customerName: string;
   customerPhone: string;
   customerAddress: string;
   paymentMethod: PaymentMethod | null;
+  paymentCardAmount: number;
+  paymentCashAmount: number;
+  paymentTransferAmount: number;
   notes: string;
   aftercareRefund: boolean;
   aftercareRefundAmount: number;
@@ -102,6 +155,8 @@ export interface HotelRecord {
   totalAmount: number;
   staffUsername: string | null;
   paymentMethod: PaymentMethod | null;
+  paymentCashAmount: number;
+  paymentCardAmount: number;
   notes: string;
 }
 
@@ -187,6 +242,27 @@ export interface FixedExpenseRecord {
   notes: string;
 }
 
+/** 상담 전화 구분: 분양 / 파양 / 입양(파양견 등) */
+export type PhoneInquiryCategory = "sales" | "surrender" | "rescue_adoption";
+
+export interface SalesPhone {
+  id: string;
+  number: string;
+  label: string;
+  ownerUsername: string;
+  isActive: boolean;
+}
+
+export interface PhoneCallDailyEntry {
+  id: string;
+  date: string;
+  phoneId: string;
+  category: PhoneInquiryCategory;
+  callCount: number;
+  registeredByUsername: string;
+  updatedAt: string;
+}
+
 export interface PayrollAdjustment {
   id: string;
   employeeUsername: string;
@@ -197,9 +273,17 @@ export interface PayrollAdjustment {
 }
 
 export interface TaxSettings {
+  /** 부가가치세율 (과세 매출에 적용, 기본 10) */
   vatRate: number;
   purchaseVatDeductible: boolean;
+  /** 법인세·종합소득세 등 간이 추정 세율 (기본 9) */
   corporateTaxRate: number;
+  /** true: 분양가(개체) 면세 */
+  adoptionPetSaleVatExempt: boolean;
+  productSalesVatTaxable: boolean;
+  safeMedicalVatTaxable: boolean;
+  surrenderVatTaxable: boolean;
+  hotelVatTaxable: boolean;
   incentivePolicy: IncentivePolicySettings;
 }
 
@@ -209,8 +293,84 @@ export interface SessionUser {
   name: string;
 }
 
+export interface AuditChangeLine {
+  field: string;
+  before: string;
+  after: string;
+}
+
+export type AuditAction = "data_change" | "restore";
+
+export interface AuditLogEntry {
+  id: string;
+  createdAt: string;
+  actorUsername: string;
+  actorName: string;
+  actorRole: UserRole;
+  action: AuditAction;
+  summary: string;
+  changes: AuditChangeLine[];
+  /** 변경 직전 전체 데이터 (복구용, 이력 제외) */
+  snapshotBefore: Omit<AppData, "auditLogs">;
+  /** 마스터 메모 (수정 가능) */
+  masterNote: string;
+}
+
+export type ContractKind = "adoption" | "surrender" | "hotel";
+
+export type ContractDocumentStatus = "draft" | "sent" | "signed" | "void";
+
+/** 전자계약서 갑(사업자) 정보 */
+export interface ContractVendorInfo {
+  tradeName: string;
+  representative: string;
+  address: string;
+  phone: string;
+  registrationNo: string;
+  /** PNG/JPG 도장 이미지 (data URL) */
+  sealDataUrl: string | null;
+}
+
+export interface ContractTemplate {
+  id: string;
+  kind: ContractKind;
+  title: string;
+  /** {{고객명}} 등 치환 변수 포함 본문 */
+  body: string;
+  isActive: boolean;
+  updatedAt: string;
+}
+
+export interface ContractDocument {
+  id: string;
+  templateId: string;
+  kind: ContractKind;
+  status: ContractDocumentStatus;
+  title: string;
+  bodyRendered: string;
+  adoptionId: string | null;
+  surrenderId: string | null;
+  hotelId: string | null;
+  customerName: string;
+  customerPhone: string;
+  customerAddress: string;
+  amountSummary: string;
+  createdAt: string;
+  createdByUsername: string;
+  sentAt: string | null;
+  signedAt: string | null;
+  /** 대면 서명 캔버스 PNG data URL */
+  signatureDataUrl: string | null;
+  signToken: string | null;
+  notes: string;
+}
+
 export interface AppData {
   employees: Employee[];
+  intakeSuppliers: IntakeSupplier[];
+  contractVendor: ContractVendorInfo;
+  contractTemplates: ContractTemplate[];
+  contractDocuments: ContractDocument[];
   adoptions: AdoptionRecord[];
   hotels: HotelRecord[];
   surrenders: SurrenderRecord[];
@@ -220,4 +380,7 @@ export interface AppData {
   liveBroadcastMonthlyBonuses: LiveBroadcastMonthlyBonus[];
   adjustments: PayrollAdjustment[];
   settings: TaxSettings;
+  auditLogs: AuditLogEntry[];
+  salesPhones: SalesPhone[];
+  phoneCallLogs: PhoneCallDailyEntry[];
 }

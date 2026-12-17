@@ -13,6 +13,9 @@ const protectedPrefixes = [
   "/expenses",
   "/employees",
   "/reports",
+  "/audit",
+  "/phone-calls",
+  "/contracts",
 ];
 
 export async function middleware(request: NextRequest) {
@@ -24,7 +27,9 @@ export async function middleware(request: NextRequest) {
       const user = await verifySessionToken(token);
       if (user) {
         const dest =
-          user.role === "master" ? "/dashboard" : "/my";
+          user.role === "master" || user.role === "manager"
+            ? "/dashboard"
+            : "/my";
         return NextResponse.redirect(new URL(dest, request.url));
       }
     }
@@ -46,10 +51,20 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(new URL("/", request.url));
   }
 
-  const masterOnly = ["/admin", "/dashboard", "/employees", "/reports"];
+  const masterOnly = ["/admin", "/employees", "/reports", "/audit"];
   if (
     masterOnly.some((p) => pathname === p || pathname.startsWith(`${p}/`)) &&
     user.role !== "master"
+  ) {
+    return NextResponse.redirect(
+      new URL(user.role === "manager" ? "/dashboard" : "/my", request.url),
+    );
+  }
+
+  const managerUp = ["/dashboard", "/expenses"];
+  if (
+    managerUp.some((p) => pathname === p || pathname.startsWith(`${p}/`)) &&
+    user.role === "employee"
   ) {
     return NextResponse.redirect(new URL("/my", request.url));
   }
@@ -71,5 +86,8 @@ export const config = {
     "/expenses/:path*",
     "/employees/:path*",
     "/reports/:path*",
+    "/audit/:path*",
+    "/phone-calls/:path*",
+    "/contracts/:path*",
   ],
 };

@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
@@ -8,6 +8,8 @@ import { Card } from "@/components/ui/Card";
 import { Input, Label, Select, Textarea } from "@/components/ui/Input";
 import { Modal } from "@/components/ui/Modal";
 import { useAppData } from "@/hooks/useAppData";
+import { useListPagination } from "@/hooks/useListPagination";
+import { ListPaginationBar } from "@/components/ui/ListPagination";
 import { isInMonth } from "@/lib/calculations";
 import { exportToCsv, exportToXlsx } from "@/lib/export";
 import { formatCurrency, formatDate, speciesLabel } from "@/lib/format";
@@ -18,7 +20,11 @@ import {
   normalizeSurrenderStatus,
 } from "@/lib/surrender-status";
 import { newId } from "@/lib/store/storage";
-import { useSession } from "@/components/layout/AppShell";
+import { useSession, useStaffProfile } from "@/components/layout/AppShell";
+import {
+  canManageAllRecords,
+  canWriteOperational,
+} from "@/lib/permissions";
 import type { Species, SurrenderRecord } from "@/lib/types";
 
 const blank = (): SurrenderRecord => ({
@@ -43,8 +49,11 @@ const blank = (): SurrenderRecord => ({
 
 export function InventorySurrenderStock() {
   const user = useSession();
+  const staff = useStaffProfile();
   const userRole = user?.role;
   const userName = user?.username ?? "";
+  const canWrite = canWriteOperational(user, staff);
+  const canManage = canManageAllRecords(user);
   const { data, ready, commit } = useAppData();
   const now = new Date();
   const [year, setYear] = useState(now.getFullYear());
@@ -75,6 +84,8 @@ export function InventorySurrenderStock() {
     });
   }, [data, listMode, year, month, search]);
 
+  const listPagination = useListPagination(rows);
+
   function openNew() {
     setForm({
       ...blank(),
@@ -85,7 +96,7 @@ export function InventorySurrenderStock() {
   }
 
   function save() {
-    if (!data) return;
+    if (!data || !canWrite) return;
     const next = { ...form };
     if (!next.id) next.id = newId();
     const list = [...data.surrenders];
@@ -97,7 +108,7 @@ export function InventorySurrenderStock() {
   }
 
   function remove(id: string) {
-    if (!data || userRole !== "master") return;
+    if (!data || !canManage) return;
     if (!confirm("삭제하시겠습니까?")) return;
     commit({ ...data, surrenders: data.surrenders.filter((s) => s.id !== id) });
   }
@@ -129,7 +140,7 @@ export function InventorySurrenderStock() {
           <ChevronLeft className="mr-0.5 h-4 w-4" />
           재고 관리
         </Link>
-        <h1 className="text-lg font-bold text-slate-900">파양견 재고</h1>
+        <h1 className="page-heading">파양견 재고</h1>
         <span className="rounded-md bg-slate-100 px-2 py-1 text-xs text-slate-600">
           보호중 {activeCount}마리
         </span>
@@ -198,9 +209,11 @@ export function InventorySurrenderStock() {
           >
             XLSX
           </Button>
-          <Button size="sm" type="button" onClick={openNew}>
-            접수 등록
-          </Button>
+          {canWrite ? (
+            <Button size="sm" type="button" onClick={openNew}>
+              접수 등록
+            </Button>
+          ) : null}
         </div>
       </div>
 
@@ -222,7 +235,7 @@ export function InventorySurrenderStock() {
               </tr>
             </thead>
             <tbody>
-              {rows.map((s) => (
+              {listPagination.pagedItems.map((s) => (
                 <tr key={s.id}>
                   <td>{formatDate(s.intakeDate)}</td>
                   <td className="font-medium">{s.petName}</td>
@@ -234,6 +247,7 @@ export function InventorySurrenderStock() {
                   <td>{normalizeSurrenderStatus(s.status)}</td>
                   <td>{formatCurrency(s.managementFee)}</td>
                   <td>
+                    {canWrite ? (
                     <Button
                       size="sm"
                       variant="secondary"
@@ -245,7 +259,8 @@ export function InventorySurrenderStock() {
                     >
                       수정
                     </Button>
-                    {userRole === "master" ? (
+                    ) : null}
+                    {canManage ? (
                       <Button
                         size="sm"
                         variant="ghost"
@@ -262,6 +277,7 @@ export function InventorySurrenderStock() {
             </tbody>
           </table>
         </div>
+        <ListPaginationBar pagination={listPagination} />
       </Card>
 
       <Modal

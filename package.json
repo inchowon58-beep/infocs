@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "build:vendor-seal": "node scripts/build-vendor-seal.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.109.0",
@@ -17,6 +18,7 @@
     "next": "16.5.2",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "recharts": "^3.11.3",
     "xlsx": "^0.18.5"
   },
   "devDependencies": {
@@ -26,6 +28,7 @@
     "@types/react-dom": "^19",
     "eslint": "^10",
     "eslint-config-next": "16.5.2",
+    "sharp": "^0.35.6",
     "tailwindcss": "4.3.3",
     "typescript": "^5"
   }

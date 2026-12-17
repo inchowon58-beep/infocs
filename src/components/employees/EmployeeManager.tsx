@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useMemo, useState } from "react";
 import { EmployeePayrollDetailModal } from "@/components/employees/EmployeePayrollDetailModal";
@@ -16,8 +16,112 @@ import {
 } from "@/lib/calculations";
 import { defaultIncentivePolicy } from "@/lib/adoption-economics";
 import { formatCurrency } from "@/lib/format";
+import {
+  CATEGORY_LABELS,
+  INCENTIVE_CATEGORY_ORDER,
+  MODE_LABELS,
+  defaultCategoryRules,
+  ensureCategoryRules,
+} from "@/lib/incentive-rules";
+import { useListPagination } from "@/hooks/useListPagination";
+import { ListPaginationBar } from "@/components/ui/ListPagination";
 import { newId } from "@/lib/store/storage";
-import type { Employee, IncentiveType } from "@/lib/types";
+import { SalesPhoneAdmin } from "@/components/phones/SalesPhoneAdmin";
+import type {
+  CategoryIncentiveMode,
+  Employee,
+  IncentiveCategoryKey,
+  IncentivePolicySettings,
+  StaffRole,
+} from "@/lib/types";
+
+function EmployeeCategoryIncentiveFields({
+  form,
+  policy,
+  onChange,
+}: {
+  form: Employee;
+  policy: IncentivePolicySettings;
+  onChange: (next: Employee) => void;
+}) {
+  const categories = ensureCategoryRules(form, policy);
+  function updateCategory(
+    key: IncentiveCategoryKey,
+    mode: CategoryIncentiveMode,
+    value: number,
+  ) {
+    onChange({
+      ...form,
+      incentiveConfig: {
+        ...form.incentiveConfig,
+        categories: {
+          ...categories,
+          [key]: { mode, value },
+        },
+      },
+    });
+  }
+  return (
+    <div className="mt-2 space-y-3 rounded-lg border border-slate-200 bg-slate-50/80 p-3 sm:col-span-2">
+      <p className="text-xs font-semibold text-slate-700">
+        카테고리별 인센티브 (분양·용품·안심메디컬·호텔·파양)
+      </p>
+      {INCENTIVE_CATEGORY_ORDER.map((key) => {
+        const rule = categories[key]!;
+        return (
+          <div
+            key={key}
+            className="grid gap-2 border-b border-slate-200/80 pb-3 last:border-0 last:pb-0 sm:grid-cols-[5.75rem_1fr_minmax(0,1fr)] sm:items-center"
+          >
+            <span className="text-sm font-medium leading-none text-slate-800 sm:py-0">
+              {CATEGORY_LABELS[key]}
+            </span>
+            <Select
+              aria-label={`${CATEGORY_LABELS[key]} 방식`}
+              value={rule.mode}
+              onChange={(e) =>
+                updateCategory(
+                  key,
+                  e.target.value as CategoryIncentiveMode,
+                  rule.value,
+                )
+              }
+            >
+              {(
+                Object.entries(MODE_LABELS) as [
+                  CategoryIncentiveMode,
+                  string,
+                ][]
+              ).map(([mode, label]) => (
+                <option key={mode} value={mode}>
+                  {label}
+                </option>
+              ))}
+            </Select>
+            <div className="flex items-center gap-2">
+              <Input
+                type="number"
+                aria-label={
+                  rule.mode === "per_unit"
+                    ? `${CATEGORY_LABELS[key]} 금액`
+                    : `${CATEGORY_LABELS[key]} 비율`
+                }
+                className="min-w-0 flex-1"
+                value={rule.value}
+                onChange={(e) =>
+                  updateCategory(key, rule.mode, Number(e.target.value))
+                }
+              />
+              <span className="w-6 shrink-0 text-right text-xs font-medium text-slate-500">
+                {rule.mode === "per_unit" ? "원" : "%"}
+              </span>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
 
 export function EmployeeManager() {
   const { data, ready, commit } = useAppData();
@@ -40,7 +144,21 @@ export function EmployeeManager() {
     );
   }, [data, payrollDetailUsername]);
 
+  const employees = useMemo(
+    () => (Array.isArray(data?.employees) ? data.employees : []),
+    [data],
+  );
+  const activeEmployees = useMemo(
+    () => employees.filter((e) => e.isActive),
+    [employees],
+  );
+  const employeeListPagination = useListPagination(employees);
+  const payrollListPagination = useListPagination(activeEmployees);
+
   function openNew() {
+    if (!data) return;
+    const policy =
+      data.settings.incentivePolicy ?? defaultIncentivePolicy();
     setForm({
       id: newId(),
       username: "",
@@ -52,8 +170,9 @@ export function EmployeeManager() {
       hireDate: new Date().toISOString().slice(0, 10),
       baseSalary: 2_000_000,
       incentiveType: "margin_percent",
-      incentiveConfig: { marginPercent: 10 },
+      incentiveConfig: { categories: defaultCategoryRules(policy) },
       isActive: true,
+      canWrite: true,
     });
     setModal(true);
   }
@@ -62,7 +181,11 @@ export function EmployeeManager() {
     if (!data || !form) return;
     const list = [...(Array.isArray(data.employees) ? data.employees : [])];
     const idx = list.findIndex((e) => e.id === form.id);
-    const normalized = { ...form, id: form.username || form.id };
+    const normalized = {
+      ...form,
+      id: form.username || form.id,
+      canWrite: form.role === "manager" ? true : form.canWrite,
+    };
     if (idx >= 0) list[idx] = normalized;
     else list.push(normalized);
     commit({ ...data, employees: list });
@@ -91,22 +214,26 @@ export function EmployeeManager() {
 
   if (!ready || !data) return <p className="text-sm text-slate-500">로딩 중…</p>;
 
-  const employees = Array.isArray(data.employees) ? data.employees : [];
   const adjustments = Array.isArray(data.adjustments) ? data.adjustments : [];
 
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
-        <h1 className="text-lg font-bold">직원 및 급여·인센티브 설정</h1>
+        <h1 className="page-heading">직원 및 급여·인센티브 설정</h1>
+        <p className="text-xs text-slate-500 sm:max-w-md sm:text-right">
+          역할·작성권한 변경은 재로그인 후 메뉴에 반영됩니다.
+        </p>
         <Button type="button" onClick={openNew}>직원 추가</Button>
       </div>
+
+      <SalesPhoneAdmin />
 
       <Card className="p-4">
         <h3 className="text-sm font-semibold">판매 인센티브 기본 요율 (전 직원)</h3>
         <p className="mt-1 text-xs text-slate-500">
           분양·용품·안심메디컬 — 직원별 개별 설정 시 아래보다 우선 적용됩니다.
         </p>
-        <div className="mt-3 grid gap-3 sm:grid-cols-3">
+        <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div>
             <Label>분양 마진 %</Label>
             <Input
@@ -148,6 +275,28 @@ export function EmployeeManager() {
             />
           </div>
           <div>
+            <Label>용품 매출 %</Label>
+            <Input
+              type="number"
+              value={
+                data.settings.incentivePolicy?.productOnRevenuePercent ?? 0
+              }
+              onChange={(e) =>
+                commit({
+                  ...data,
+                  settings: {
+                    ...data.settings,
+                    incentivePolicy: {
+                      ...(data.settings.incentivePolicy ??
+                        defaultIncentivePolicy()),
+                      productOnRevenuePercent: Number(e.target.value),
+                    },
+                  },
+                })
+              }
+            />
+          </div>
+          <div>
             <Label>안심메디컬 금액 %</Label>
             <Input
               type="number"
@@ -172,14 +321,16 @@ export function EmployeeManager() {
         </div>
       </Card>
 
-      <Card>
+      <Card className="overflow-hidden">
         <CardHeader title="직원 목록" />
-        <div className="overflow-x-auto p-2">
+        <div className="overflow-x-auto">
           <table className="data-table min-w-full">
             <thead>
               <tr>
                 <th>아이디</th>
                 <th>이름</th>
+                <th>역할</th>
+                <th>편집</th>
                 <th>직급</th>
                 <th>기본급</th>
                 <th>인센티브</th>
@@ -188,13 +339,21 @@ export function EmployeeManager() {
               </tr>
             </thead>
             <tbody>
-              {employees.map((e) => (
+              {employeeListPagination.pagedItems.map((e) => (
                 <tr key={e.id}>
                   <td>{e.username}</td>
                   <td>{e.name}</td>
+                  <td>{e.role === "manager" ? "매니저" : "직원"}</td>
+                  <td>
+                    {e.role === "manager"
+                      ? "전체"
+                      : e.canWrite
+                        ? "허용"
+                        : "조회만"}
+                  </td>
                   <td>{e.title}</td>
                   <td>{formatCurrency(e.baseSalary)}</td>
-                  <td>{incentiveLabel(e.incentiveType)}</td>
+                  <td className="text-xs text-slate-600">카테고리별</td>
                   <td>{e.hireDate}</td>
                   <td>
                     <Button size="sm" variant="secondary" type="button" onClick={() => { setForm({ ...e }); setModal(true); }}>수정</Button>
@@ -204,9 +363,10 @@ export function EmployeeManager() {
             </tbody>
           </table>
         </div>
+        <ListPaginationBar pagination={employeeListPagination} />
       </Card>
 
-      <Card className="p-4">
+      <Card className="overflow-hidden p-4">
         <CardHeader title={`${year}년 ${month}월 예상 급여·인센티브`} action={
           <div className="flex">
             <select className="rounded border px-2 py-1 text-sm" value={year} onChange={(e) => setYear(Number(e.target.value))}>
@@ -233,7 +393,7 @@ export function EmployeeManager() {
               </tr>
             </thead>
             <tbody>
-              {employees.filter((e) => e.isActive).map((e) => {
+              {payrollListPagination.pagedItems.map((e) => {
                 const stats = employeeMonthStats(data, e.username, year, month);
                 const dealInc = employeeAdoptionDealIncentive(
                   data,
@@ -279,6 +439,7 @@ export function EmployeeManager() {
             </tbody>
           </table>
         </div>
+        <ListPaginationBar pagination={payrollListPagination} />
       </Card>
 
       <Card className="p-4">
@@ -318,40 +479,57 @@ export function EmployeeManager() {
             <div className="grid gap-3 sm:grid-cols-2">
               <div><Label>아이디</Label><Input value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} /></div>
               <div><Label>비밀번호</Label><Input value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} /></div>
+              <div>
+                <Label>시스템 역할</Label>
+                <Select
+                  value={form.role}
+                  onChange={(e) => {
+                    const role = e.target.value as StaffRole;
+                    setForm({
+                      ...form,
+                      role,
+                      canWrite: role === "manager" ? true : form.canWrite,
+                    });
+                  }}
+                >
+                  <option value="employee">일반 직원</option>
+                  <option value="manager">매니저 (업무 전체 편집)</option>
+                </Select>
+                <p className="mt-1 text-xs text-slate-500">
+                  매니저는 급여·세무·고정비·이력 복구는 제외하고 업무 데이터를
+                  편집합니다.
+                </p>
+              </div>
+              {form.role === "employee" ? (
+                <div className="sm:col-span-2">
+                  <label className="flex items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      className="h-4 w-4"
+                      checked={form.canWrite}
+                      onChange={(e) =>
+                        setForm({ ...form, canWrite: e.target.checked })
+                      }
+                    />
+                    분양·호텔·재고·파양 작성·수정 허용
+                  </label>
+                  <p className="mt-1 text-xs text-slate-500">
+                    해제 시 해당 메뉴는 조회만 가능합니다.
+                  </p>
+                </div>
+              ) : null}
               <div><Label>이름</Label><Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
               <div><Label>직급</Label><Input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></div>
               <div><Label>연락처</Label><Input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></div>
               <div><Label>입사일</Label><Input type="date" value={form.hireDate} onChange={(e) => setForm({ ...form, hireDate: e.target.value })} /></div>
               <div><Label>월 기본급</Label><Input type="number" value={form.baseSalary} onChange={(e) => setForm({ ...form, baseSalary: Number(e.target.value) })} /></div>
-              <div>
-                <Label>인센티브 방식</Label>
-                <Select value={form.incentiveType} onChange={(e) => setForm({ ...form, incentiveType: e.target.value as IncentiveType })}>
-                  <option value="margin_percent">마진/매출 %</option>
-                  <option value="per_sale">건당 정액</option>
-                  <option value="tiered_revenue">매출 구간별</option>
-                </Select>
-              </div>
-              {form.incentiveType === "margin_percent" ? (
-                <div><Label>마진 %</Label><Input type="number" value={form.incentiveConfig.marginPercent ?? 0} onChange={(e) => setForm({ ...form, incentiveConfig: { ...form.incentiveConfig, marginPercent: Number(e.target.value) } })} /></div>
-              ) : null}
-              {form.incentiveType === "per_sale" ? (
-                <div><Label>건당 금액</Label><Input type="number" value={form.incentiveConfig.amountPerSale ?? 0} onChange={(e) => setForm({ ...form, incentiveConfig: { ...form.incentiveConfig, amountPerSale: Number(e.target.value) } })} /></div>
-              ) : null}
-              <div className="sm:col-span-2 mt-2 text-xs font-medium text-slate-600">
-                건별 판매 인센티브 % (비우면 전역 기본값)
-              </div>
-              <div>
-                <Label>분양 마진 %</Label>
-                <Input type="number" value={form.incentiveConfig.adoptionIncentivePercent ?? ""} placeholder="기본" onChange={(e) => setForm({ ...form, incentiveConfig: { ...form.incentiveConfig, adoptionIncentivePercent: e.target.value ? Number(e.target.value) : undefined } })} />
-              </div>
-              <div>
-                <Label>용품 마진 %</Label>
-                <Input type="number" value={form.incentiveConfig.productIncentivePercent ?? ""} placeholder="기본" onChange={(e) => setForm({ ...form, incentiveConfig: { ...form.incentiveConfig, productIncentivePercent: e.target.value ? Number(e.target.value) : undefined } })} />
-              </div>
-              <div>
-                <Label>안심메디컬 %</Label>
-                <Input type="number" value={form.incentiveConfig.safeMedicalIncentivePercent ?? ""} placeholder="기본" onChange={(e) => setForm({ ...form, incentiveConfig: { ...form.incentiveConfig, safeMedicalIncentivePercent: e.target.value ? Number(e.target.value) : undefined } })} />
-              </div>
+              <EmployeeCategoryIncentiveFields
+                form={form}
+                policy={
+                  data.settings.incentivePolicy ?? defaultIncentivePolicy()
+                }
+                onChange={setForm}
+              />
             </div>
             <div className="mt-4 flex justify-end gap-2">
               <Button variant="secondary" type="button" onClick={() => setModal(false)}>취소</Button>
@@ -364,15 +542,3 @@ export function EmployeeManager() {
   );
 }
 
-function incentiveLabel(t: IncentiveType): string {
-  switch (t) {
-    case "margin_percent":
-      return "마진/매출 %";
-    case "per_sale":
-      return "건당 정액";
-    case "tiered_revenue":
-      return "구간별 %";
-    default:
-      return t;
-  }
-}

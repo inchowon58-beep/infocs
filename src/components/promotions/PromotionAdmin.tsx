@@ -1,6 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { useListPagination } from "@/hooks/useListPagination";
+import { ListPaginationBar } from "@/components/ui/ListPagination";
 import { Button } from "@/components/ui/Button";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { Input, Label, Select, Textarea } from "@/components/ui/Input";
@@ -46,9 +48,12 @@ export function PromotionAdmin({
   const [modal, setModal] = useState(false);
   const [form, setForm] = useState<PromotionRecord>(blankPromo);
 
-  const promotions = [...(data.promotions ?? [])].sort(
-    (a, b) => a.sortOrder - b.sortOrder,
+  const promotions = useMemo(
+    () =>
+      [...(data.promotions ?? [])].sort((a, b) => a.sortOrder - b.sortOrder),
+    [data.promotions],
   );
+  const listPagination = useListPagination(promotions);
   const employees = data.employees.filter((e) => e.isActive && e.role === "employee");
   const liveMonthlyPromo =
     promotions.find((p) => p.id === LIVE_BROADCAST_MONTHLY_PROMO_ID) ??
@@ -140,7 +145,7 @@ export function PromotionAdmin({
             </tr>
           </thead>
           <tbody>
-            {promotions.map((p) => (
+            {listPagination.pagedItems.map((p) => (
               <tr key={p.id}>
                 <td>{p.isActive ? "진행" : "중지"}</td>
                 <td className="max-w-xs truncate">{p.title}</td>
@@ -183,6 +188,7 @@ export function PromotionAdmin({
             ))}
           </tbody>
         </table>
+        <ListPaginationBar pagination={listPagination} />
       </div>
 
       {liveMonthlyPromo && liveMonthlyPromo.monthlyBonusAmount > 0 ? (

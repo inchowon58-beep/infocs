@@ -1,0 +1,106 @@
+# Supabase 연동 가이드 (지니펫 ERP)
+
+ERP의 **모든 데이터**(분양·호텔·계약·직원·감사로그 등)는 Supabase 테이블 `app_data` 의 **JSON 한 덩어리**로 저장됩니다.  
+브라우저 `localStorage` 는 **캐시**만 담당하고, 설정이 켜져 있으면 **Supabase가 기준**입니다.
+
+---
+
+## 1. 당신이 Supabase에서 할 일
+
+### 1-1. 프로젝트 만들기
+
+1. [supabase.com](https://supabase.com) 로그인 → **New project**
+2. 리전·비밀번호 설정 후 프로젝트 생성 (1~2분 대기)
+
+### 1-2. SQL 실행
+
+1. 왼쪽 **SQL Editor** → **New query**
+2. 저장소의 [`supabase/schema.sql`](../supabase/schema.sql) 내용 **전체 복사** → 붙여넣기 → **Run**
+3. **Table Editor** 에 `app_data` 테이블이 보이면 OK
+
+### 1-3. API 키 복사
+
+**Project Settings → API**
+
+| 이름 | 용도 |
+|------|------|
+| Project URL | `NEXT_PUBLIC_SUPABASE_URL` |
+| `anon` `public` | `NEXT_PUBLIC_SUPABASE_ANON_KEY` (향후 클라이언트 직접 접근용, 지금은 URL 확인용) |
+| `service_role` `secret` | `SUPABASE_SERVICE_ROLE_KEY` (**절대 공개·깃 커밋 금지**) |
+
+### 1-4. 환경 변수 등록
+
+로컬: 프로젝트 루트 `.env.local` (직접 생성)
+
+```env
+NEXT_PUBLIC_SUPABASE_URL=https://xxxx.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJhbGciOi...
+SUPABASE_SERVICE_ROLE_KEY=eyJhbGciOi...
+NEXT_PUBLIC_USE_SUPABASE_DATA=true
+```
+
+Vercel 배포 시: **Settings → Environment Variables** 에 위 4개 동일하게 추가 후 **Redeploy**
+
+### 1-5. (선택) 지금 PC localStorage 데이터 옮기기
+
+1. ERP 로그인 후 브라우저 개발자도구 → **Application → Local Storage** → `genipet_erp_data` 값 복사
+2. Supabase **SQL Editor**:
+
+```sql
+insert into public.app_data (id, data_version, payload)
+values (
+  'default',
+  'dec2026-phone-v1',
+  '여기에_JSON_붙여넣기'::jsonb
+)
+on conflict (id) do update set
+  payload = excluded.payload,
+  data_version = excluded.data_version,
+  updated_at = now();
+```
+
+JSON 안의 작은따옴표 `'` 가 많으면 [Supabase Table Editor](https://supabase.com/dashboard) → `app_data` → Insert row → `payload` 에 JSON 붙여넣기가 더 쉽습니다.
+
+첫 로그인 시 DB가 비어 있으면 **앱이 시드 데이터를 자동 생성**합니다.
+
+---
+
+## 2. 코드 쪽에서 이미 해 둔 것
+
+| 항목 | 설명 |
+|------|------|
+| `app_data` 스키마 | `supabase/schema.sql` |
+| 서버 클라이언트 | `src/lib/supabase/admin.ts` (service role) |
+| 로드/저장 | `src/lib/store/remote-app-data.ts` |
+| API | `GET/PUT /api/app-data` (로그인 세션 필요) |
+| 로그인 | Supabase 에 저장된 직원·마스터 비밀번호로 검증 |
+| `useAppData` | 로그인 후 원격 로드 → 수정 시 Supabase 에 저장 |
+
+`NEXT_PUBLIC_USE_SUPABASE_DATA=false` 이거나 URL 이 없으면 **예전처럼 localStorage만** 사용합니다.
+
+---
+
+## 3. 동작 확인
+
+1. `.env.local` 설정 후 `npm run dev` 재시작
+2. 로그인 → 분양/계약 등 **한 건 수정**
+3. Supabase **Table Editor → app_data → payload** 가 바뀌었는지 확인
+4. 다른 브라우저(또는 시크릿)에서 로그인 → 같은 데이터가 보이면 성공
+
+---
+
+## 4. 보안 참고
+
+- `service_role` 키는 **Next.js 서버(API)에만** 둡니다.
+- `app_data` 에 RLS 를 켜고 **정책을 안 붙였기 때문에** Supabase 대시보드/서비스 롤 외 **anon 키로는 읽기 불가**입니다.
+- 직원 비밀번호는 현재 JSON 안에 **평문**으로 있습니다. 나중에 해시·Supabase Auth 로 옮기는 것을 권장합니다.
+
+---
+
+## 5. 다음 단계 (원할 때)
+
+- 고객 **서명 링크**: `contractDocuments` + 토큰 + 공개 `/sign/[token]` API (같은 `app_data` 또는 별도 테이블)
+- 도장/서명 **이미지**: Supabase Storage 로 분리 (JSON 용량 감소)
+- 테이블 **정규화**: JSON 대신 분양/호텔별 테이블 (대규모·리포트용)
+
+질문이나 이관 중 오류 메시지가 있으면 그대로 알려 주세요.

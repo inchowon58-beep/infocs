@@ -567,6 +567,11 @@
     "vatRate": 10,
     "purchaseVatDeductible": true,
     "corporateTaxRate": 9,
+    "adoptionPetSaleVatExempt": true,
+    "productSalesVatTaxable": true,
+    "safeMedicalVatTaxable": true,
+    "surrenderVatTaxable": true,
+    "hotelVatTaxable": false,
     "incentivePolicy": {
       "adoptionOnMarginPercent": 5,
       "productOnMarginPercent": 10,

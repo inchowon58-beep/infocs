@@ -27,27 +27,31 @@ export function PageToolbar({
   addLabel?: string;
 }) {
   return (
-    <div className="mb-4 flex flex-wrap items-center gap-3">
-      <MonthSelector year={year} month={month} onChange={onMonthChange} />
-      <Input
-        className="max-w-xs"
-        placeholder="검색 (이름, 연락처, 품종, 번호)"
-        value={search}
-        onChange={(e) => onSearchChange(e.target.value)}
-      />
-      <div className="ml-auto flex flex-wrap gap-2">
-        <Button variant="secondary" size="sm" type="button" onClick={onExportCsv}>
-          <Download className="mr-1 h-3.5 w-3.5" />
-          CSV
-        </Button>
-        {onExportXlsx ? (
-          <Button variant="secondary" size="sm" type="button" onClick={onExportXlsx}>
+    <div className="mb-4 space-y-3">
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+        <MonthSelector year={year} month={month} onChange={onMonthChange} />
+        <Input
+          className="w-full sm:max-w-xs"
+          placeholder="검색 (이름, 연락처, 품종, 번호)"
+          value={search}
+          onChange={(e) => onSearchChange(e.target.value)}
+        />
+      </div>
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:justify-end">
+        <div className="hidden flex-wrap gap-2 sm:flex">
+          <Button variant="secondary" size="sm" type="button" onClick={onExportCsv}>
             <Download className="mr-1 h-3.5 w-3.5" />
-            XLSX
+            CSV
           </Button>
-        ) : null}
+          {onExportXlsx ? (
+            <Button variant="secondary" size="sm" type="button" onClick={onExportXlsx}>
+              <Download className="mr-1 h-3.5 w-3.5" />
+              XLSX
+            </Button>
+          ) : null}
+        </div>
         {onAdd ? (
-          <Button size="sm" type="button" onClick={onAdd}>
+          <Button className="min-h-11 w-full sm:w-auto" type="button" onClick={onAdd}>
             {addLabel}
           </Button>
         ) : null}

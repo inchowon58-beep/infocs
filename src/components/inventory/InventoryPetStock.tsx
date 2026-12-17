@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
@@ -8,7 +8,9 @@ import { Card } from "@/components/ui/Card";
 import { Input, Label, Textarea } from "@/components/ui/Input";
 import { Modal } from "@/components/ui/Modal";
 import { useAppData } from "@/hooks/useAppData";
-import { calcMargin, isInMonth } from "@/lib/calculations";
+import { useListPagination } from "@/hooks/useListPagination";
+import { ListPaginationBar } from "@/components/ui/ListPagination";
+import { calcMargin } from "@/lib/calculations";
 import { exportToCsv, exportToXlsx } from "@/lib/export";
 import { formatCurrency, formatDate, speciesLabel } from "@/lib/format";
 import {
@@ -16,7 +18,12 @@ import {
   petTotalAcquisitionCost,
 } from "@/lib/pet-stock-cost";
 import { newId } from "@/lib/store/storage";
-import { useSession } from "@/components/layout/AppShell";
+import { useSession, useStaffProfile } from "@/components/layout/AppShell";
+import {
+  canManageAllRecords,
+  canWriteOperational,
+} from "@/lib/permissions";
+import { IntakeSupplierPicker } from "@/components/intake/IntakeSupplierPicker";
 import type { AdoptionRecord, Species } from "@/lib/types";
 
 const empty = (species: Species): AdoptionRecord => ({
@@ -26,7 +33,12 @@ const empty = (species: Species): AdoptionRecord => ({
   breed: "",
   gender: "",
   intakeDate: new Date().toISOString().slice(0, 10),
+  supplierId: null,
   source: "",
+  sourcePhone: "",
+  sourceAddress: "",
+  cageNo: "",
+  color: "",
   kennelLocation: "",
   costAmount: 0,
   saleAmount: 0,
@@ -36,12 +48,16 @@ const empty = (species: Species): AdoptionRecord => ({
   productCost: 0,
   consultantName: "",
   saleDate: null,
+  saleType: null,
   sellerUsername: null,
   sellerPhone: "",
   customerName: "",
   customerPhone: "",
   customerAddress: "",
   paymentMethod: null,
+  paymentCardAmount: 0,
+  paymentCashAmount: 0,
+  paymentTransferAmount: 0,
   notes: "",
   aftercareRefund: false,
   aftercareRefundAmount: 0,
@@ -52,38 +68,34 @@ const empty = (species: Species): AdoptionRecord => ({
 
 export function InventoryPetStock({ species }: { species: Species }) {
   const user = useSession();
-  const userRole = user?.role;
+  const staff = useStaffProfile();
+  const canWrite = canWriteOperational(user, staff);
+  const canManage = canManageAllRecords(user);
   const { data, ready, commit } = useAppData();
   const now = new Date();
-  const [year, setYear] = useState(now.getFullYear());
-  const [month, setMonth] = useState(now.getMonth() + 1);
   const [search, setSearch] = useState("");
   const [modal, setModal] = useState(false);
   const [form, setForm] = useState<AdoptionRecord>(() => empty(species));
-  const [listMode, setListMode] = useState<"stock" | "month" | "all">("stock");
 
   const rows = useMemo(() => {
     if (!data) return [];
     const q = search.trim().toLowerCase();
     return data.adoptions
-      .filter((a) => a.species === species)
+      .filter((a) => a.species === species && !a.saleDate)
       .filter((a) => {
-        if (listMode === "stock") return !a.saleDate;
-        if (listMode === "month") {
-          const inMonth =
-            (a.saleDate && isInMonth(a.saleDate, year, month)) ||
-            (!a.saleDate && isInMonth(a.intakeDate, year, month));
-          if (!inMonth) return false;
-        }
         if (!q) return true;
         return (
           a.managementNo.toLowerCase().includes(q) ||
           a.breed.toLowerCase().includes(q) ||
           a.kennelLocation.toLowerCase().includes(q) ||
-          a.source.toLowerCase().includes(q)
+          a.source.toLowerCase().includes(q) ||
+          a.cageNo.toLowerCase().includes(q) ||
+          a.color.toLowerCase().includes(q)
         );
       });
-  }, [data, species, listMode, year, month, search]);
+  }, [data, species, search]);
+
+  const listPagination = useListPagination(rows);
 
   function openNew() {
     const y = now.getFullYear();
@@ -102,12 +114,22 @@ export function InventoryPetStock({ species }: { species: Species }) {
   }
 
   function save() {
-    if (!data) return;
-    const next = { ...form, species };
+    if (!data || !canWrite) return;
+    const next = {
+      ...form,
+      species,
+      saleDate: null,
+      sellerUsername: null,
+      sellerPhone: "",
+      customerName: "",
+      customerPhone: "",
+      customerAddress: "",
+      paymentMethod: null,
+      paymentCardAmount: 0,
+      paymentCashAmount: 0,
+      paymentTransferAmount: 0,
+    };
     if (!next.id) next.id = newId();
-    if (!next.saleDate) {
-      next.saleAmount = next.saleAmount || 0;
-    }
     const list = [...data.adoptions];
     const idx = list.findIndex((a) => a.id === next.id);
     if (idx >= 0) list[idx] = next;
@@ -117,7 +139,7 @@ export function InventoryPetStock({ species }: { species: Species }) {
   }
 
   function remove(id: string) {
-    if (!data || userRole !== "master") return;
+    if (!data || !canManage) return;
     if (!confirm("재고에서 삭제하시겠습니까?")) return;
     commit({
       ...data,
@@ -134,12 +156,14 @@ export function InventoryPetStock({ species }: { species: Species }) {
       성별: a.gender,
       입고일: a.intakeDate,
       입고처: a.source,
+      장번호: a.cageNo,
+      색상: a.color,
       위치: a.kennelLocation,
       입고금액: a.costAmount,
       경매수수료5_5: extra.auctionFee,
       박스비: extra.boxCost,
       총원가: total,
-      상태: a.saleDate ? "분양완료" : "보유중",
+      상태: "보유중",
       비고: a.notes,
     };
   });
@@ -165,7 +189,7 @@ export function InventoryPetStock({ species }: { species: Species }) {
           <ChevronLeft className="mr-0.5 h-4 w-4" />
           재고 관리
         </Link>
-        <h1 className="text-lg font-bold text-slate-900">
+        <h1 className="page-heading">
           {speciesLabel(species)} 재고
         </h1>
         <span className="rounded-md bg-slate-100 px-2 py-1 text-xs text-slate-600">
@@ -178,44 +202,11 @@ export function InventoryPetStock({ species }: { species: Species }) {
         </span>
       </div>
 
+      <p className="text-sm text-slate-600">
+        분양 처리(분양일 입력)는 분양 관리에서 하세요. 처리된 개체는 이 목록에서
+        사라집니다.
+      </p>
       <div className="flex flex-wrap items-center gap-2">
-        <select
-          className="rounded-md border border-slate-200 px-2 py-1.5 text-sm"
-          value={listMode}
-          onChange={(e) =>
-            setListMode(e.target.value as "stock" | "month" | "all")
-          }
-        >
-          <option value="stock">보유중만</option>
-          <option value="month">월별 입고·출고</option>
-          <option value="all">전체 이력</option>
-        </select>
-        {listMode === "month" ? (
-          <>
-            <select
-              className="rounded-md border border-slate-200 px-2 py-1.5 text-sm"
-              value={year}
-              onChange={(e) => setYear(Number(e.target.value))}
-            >
-              {[year - 1, year, year + 1].map((y) => (
-                <option key={y} value={y}>
-                  {y}년
-                </option>
-              ))}
-            </select>
-            <select
-              className="rounded-md border border-slate-200 px-2 py-1.5 text-sm"
-              value={month}
-              onChange={(e) => setMonth(Number(e.target.value))}
-            >
-              {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
-                <option key={m} value={m}>
-                  {m}월
-                </option>
-              ))}
-            </select>
-          </>
-        ) : null}
         <Input
           className="max-w-xs"
           placeholder="품종, 관리번호, 위치, 입고처"
@@ -241,9 +232,11 @@ export function InventoryPetStock({ species }: { species: Species }) {
           >
             XLSX
           </Button>
-          <Button size="sm" type="button" onClick={openNew}>
-            입고 등록
-          </Button>
+          {canWrite ? (
+            <Button size="sm" type="button" onClick={openNew}>
+              입고 등록
+            </Button>
+          ) : null}
         </div>
       </div>
 
@@ -257,6 +250,8 @@ export function InventoryPetStock({ species }: { species: Species }) {
                 <th>성별</th>
                 <th>입고일</th>
                 <th>입고처</th>
+                <th>장번호</th>
+                <th>색상</th>
                 <th>견사·묘사</th>
                 <th>비용(총)</th>
                 <th>상태</th>
@@ -264,7 +259,7 @@ export function InventoryPetStock({ species }: { species: Species }) {
               </tr>
             </thead>
             <tbody>
-              {rows.map((a) => {
+              {listPagination.pagedItems.map((a) => {
                 const extra = petAcquisitionExtras(a.costAmount);
                 const total = petTotalAcquisitionCost(a.costAmount);
                 return (
@@ -274,6 +269,8 @@ export function InventoryPetStock({ species }: { species: Species }) {
                   <td>{a.gender}</td>
                   <td>{formatDate(a.intakeDate)}</td>
                   <td>{a.source}</td>
+                  <td>{a.cageNo || "—"}</td>
+                  <td>{a.color || "—"}</td>
                   <td>{a.kennelLocation}</td>
                   <td className="text-xs whitespace-nowrap">
                     <span className="block font-medium">{formatCurrency(total)}</span>
@@ -284,13 +281,10 @@ export function InventoryPetStock({ species }: { species: Species }) {
                     </span>
                   </td>
                   <td>
-                    {a.saleDate ? (
-                      <span className="text-slate-500">분양완료</span>
-                    ) : (
-                      <span className="font-medium text-blue-700">보유중</span>
-                    )}
+                    <span className="font-medium text-blue-700">보유중</span>
                   </td>
                   <td>
+                    {canWrite ? (
                     <Button
                       size="sm"
                       variant="secondary"
@@ -302,7 +296,8 @@ export function InventoryPetStock({ species }: { species: Species }) {
                     >
                       수정
                     </Button>
-                    {userRole === "master" ? (
+                    ) : null}
+                    {canManage ? (
                       <Button
                         size="sm"
                         variant="ghost"
@@ -320,6 +315,7 @@ export function InventoryPetStock({ species }: { species: Species }) {
             </tbody>
           </table>
         </div>
+        <ListPaginationBar pagination={listPagination} />
       </Card>
 
       <Modal
@@ -360,11 +356,23 @@ export function InventoryPetStock({ species }: { species: Species }) {
               onChange={(e) => setForm({ ...form, intakeDate: e.target.value })}
             />
           </div>
+          <IntakeSupplierPicker
+            suppliers={data.intakeSuppliers ?? []}
+            value={form}
+            onChange={setForm}
+          />
           <div>
-            <Label>입고처</Label>
+            <Label>장번호</Label>
             <Input
-              value={form.source}
-              onChange={(e) => setForm({ ...form, source: e.target.value })}
+              value={form.cageNo}
+              onChange={(e) => setForm({ ...form, cageNo: e.target.value })}
+            />
+          </div>
+          <div>
+            <Label>색상</Label>
+            <Input
+              value={form.color}
+              onChange={(e) => setForm({ ...form, color: e.target.value })}
             />
           </div>
           <div>
@@ -396,25 +404,12 @@ export function InventoryPetStock({ species }: { species: Species }) {
             </p>
           </div>
           <div>
-            <Label>예정 분양가 (선택)</Label>
+            <Label>예상 분양가 (참고)</Label>
             <Input
               type="number"
               value={form.saleAmount || ""}
               onChange={(e) =>
                 setForm({ ...form, saleAmount: Number(e.target.value) })
-              }
-            />
-          </div>
-          <div>
-            <Label>분양일 (입력 시 분양완료)</Label>
-            <Input
-              type="date"
-              value={form.saleDate ?? ""}
-              onChange={(e) =>
-                setForm({
-                  ...form,
-                  saleDate: e.target.value || null,
-                })
               }
             />
           </div>

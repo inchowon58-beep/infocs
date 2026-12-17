@@ -25,6 +25,8 @@ export function paymentMethodLabel(m: string | null): string {
       return "현금";
     case "transfer":
       return "계좌이체";
+    case "cash_card":
+      return "현금+카드";
     default:
       return "-";
   }

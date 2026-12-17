@@ -1,14 +1,21 @@
 import { calcAdoptionDealEconomics } from "./adoption-economics";
 import { monthFixedExpensesTotal } from "./fixed-expenses";
 import { petTotalAcquisitionCostForRecord } from "./pet-stock-cost";
+import {
+  calcMonthlyCategoryIncentive,
+} from "./incentive-rules";
 import { employeeLiveBroadcastMonthlyBonus } from "./promotions";
+import {
+  estimateVatPayable,
+  monthVatBreakdown,
+  rangeVatBreakdown,
+} from "./tax-vat";
 import { resolveAdoptionSeller } from "./staff";
 import type {
   AdoptionRecord,
   AppData,
   Employee,
   HotelRecord,
-  IncentiveType,
   PayrollAdjustment,
   SurrenderRecord,
   TaxSettings,
@@ -51,6 +58,50 @@ export function isInMonth(dateStr: string | null, year: number, month: number): 
   return d.getFullYear() === year && d.getMonth() + 1 === month;
 }
 
+export function isInDateRange(
+  dateStr: string | null,
+  start: string,
+  end: string,
+): boolean {
+  if (!dateStr) return false;
+  const d = dateStr.slice(0, 10);
+  return d >= start && d <= end;
+}
+
+function daysInclusive(start: string, end: string): number {
+  if (!start || !end || end < start) return 0;
+  const a = new Date(start);
+  const b = new Date(end);
+  return Math.floor((b.getTime() - a.getTime()) / (1000 * 60 * 60 * 24)) + 1;
+}
+
+function eachMonthInRange(
+  start: string,
+  end: string,
+  fn: (year: number, month: number, overlapDays: number, daysInMo: number) => void,
+) {
+  if (end < start) return;
+  let y = Number(start.slice(0, 4));
+  let m = Number(start.slice(5, 7));
+  const endY = Number(end.slice(0, 4));
+  const endM = Number(end.slice(5, 7));
+  while (y < endY || (y === endY && m <= endM)) {
+    const dim = daysInMonth(y, m);
+    const monthStart = `${y}-${String(m).padStart(2, "0")}-01`;
+    const monthEnd = `${y}-${String(m).padStart(2, "0")}-${String(dim).padStart(2, "0")}`;
+    const lo = start > monthStart ? start : monthStart;
+    const hi = end < monthEnd ? end : monthEnd;
+    if (lo <= hi) {
+      fn(y, m, daysInclusive(lo, hi), dim);
+    }
+    m += 1;
+    if (m > 12) {
+      m = 1;
+      y += 1;
+    }
+  }
+}
+
 export function daysInMonth(year: number, month: number): number {
   return new Date(year, month, 0).getDate();
 }
@@ -61,27 +112,29 @@ export function proratedBaseSalary(
   month: number,
   asOf: Date = new Date(),
 ): number {
+  const salary = Number(baseSalary) || 0;
+  if (salary <= 0) return 0;
+  const selected = year * 12 + month;
+  const current = asOf.getFullYear() * 12 + (asOf.getMonth() + 1);
+  if (selected > current) return 0;
+  if (selected < current) return salary;
   const totalDays = daysInMonth(year, month);
-  let elapsed = totalDays;
-  if (
-    asOf.getFullYear() === year &&
-    asOf.getMonth() + 1 === month
-  ) {
-    elapsed = asOf.getDate();
-  } else if (
-    asOf.getFullYear() < year ||
-    (asOf.getFullYear() === year && asOf.getMonth() + 1 < month)
-  ) {
-    elapsed = 0;
-  }
-  return (baseSalary * elapsed) / totalDays;
+  const elapsed = Math.min(asOf.getDate(), totalDays);
+  return (salary * elapsed) / totalDays;
 }
 
 export interface EmployeeMonthStats {
   adoptionCount: number;
   adoptionRevenue: number;
   adoptionMargin: number;
+  productDealCount: number;
+  productRevenue: number;
+  productMargin: number;
+  safeMedicalDealCount: number;
+  safeMedicalRevenue: number;
+  hotelCount: number;
   hotelRevenue: number;
+  surrenderCount: number;
   surrenderRevenue: number;
   surrenderNet: number;
   totalRevenue: number;
@@ -97,7 +150,14 @@ export function employeeMonthStats(
   let adoptionCount = 0;
   let adoptionRevenue = 0;
   let adoptionMargin = 0;
+  let productDealCount = 0;
+  let productRevenue = 0;
+  let productMargin = 0;
+  let safeMedicalDealCount = 0;
+  let safeMedicalRevenue = 0;
+  let hotelCount = 0;
   let hotelRevenue = 0;
+  let surrenderCount = 0;
   let surrenderRevenue = 0;
   let surrenderNet = 0;
 
@@ -106,19 +166,33 @@ export function employeeMonthStats(
     const seller = resolveAdoptionSeller(data, a);
     if (seller?.username !== username) continue;
     adoptionCount += 1;
-    adoptionRevenue += a.saleAmount;
+    adoptionRevenue += a.saleAmount || 0;
     adoptionMargin += a.saleAmount - petTotalAcquisitionCostForRecord(a);
+    const pSales = a.productSalesAmount || 0;
+    const pCost = a.productCost || 0;
+    if (pSales > 0) {
+      productDealCount += 1;
+      productRevenue += pSales;
+      productMargin += pSales - pCost;
+    }
+    const safe = a.safeMedicalAmount || 0;
+    if (safe > 0) {
+      safeMedicalDealCount += 1;
+      safeMedicalRevenue += safe;
+    }
   }
 
   for (const h of data.hotels) {
     if (h.staffUsername !== username) continue;
     if (!isInMonth(h.checkIn, year, month)) continue;
+    hotelCount += 1;
     hotelRevenue += h.totalAmount;
   }
 
   for (const s of data.surrenders) {
     if (s.staffUsername !== username) continue;
     if (!isInMonth(s.intakeDate, year, month)) continue;
+    surrenderCount += 1;
     surrenderRevenue += s.managementFee;
     surrenderNet += calcSurrenderNet(s.managementFee, s.extraCost);
   }
@@ -127,7 +201,14 @@ export function employeeMonthStats(
     adoptionCount,
     adoptionRevenue,
     adoptionMargin,
+    productDealCount,
+    productRevenue,
+    productMargin,
+    safeMedicalDealCount,
+    safeMedicalRevenue,
+    hotelCount,
     hotelRevenue,
+    surrenderCount,
     surrenderRevenue,
     surrenderNet,
     totalRevenue: adoptionRevenue + hotelRevenue + surrenderRevenue,
@@ -147,26 +228,11 @@ export function employeeAdoptionDealIncentive(
     if (!a.saleDate || !isInMonth(a.saleDate, year, month)) continue;
     const seller = resolveAdoptionSeller(data, a);
     if (seller?.username !== username) continue;
-    sum += calcAdoptionDealEconomics(a, data).totalIncentive;
+    const inc = calcAdoptionDealEconomics(a, data).totalIncentive;
+    const n = Number(inc);
+    if (Number.isFinite(n)) sum += n;
   }
-  return sum;
-}
-
-/** 분양 실적을 제외한 호텔·파양 등 기존 인센티브 방식 */
-export function calcIncentiveExcludingAdoption(
-  employee: Employee,
-  stats: EmployeeMonthStats,
-): number {
-  const without: EmployeeMonthStats = {
-    ...stats,
-    adoptionCount: 0,
-    adoptionRevenue: 0,
-    adoptionMargin: 0,
-    totalRevenue: stats.totalRevenue - stats.adoptionRevenue,
-    totalMargin: stats.totalMargin - stats.adoptionMargin,
-  };
-  if (employee.incentiveType === "per_sale") return 0;
-  return calcIncentive(employee, without);
+  return Math.round(sum);
 }
 
 export function calcTotalEmployeeIncentive(
@@ -182,42 +248,26 @@ export function calcTotalEmployeeIncentive(
     year,
     month,
   );
+  const hotel = calcMonthlyCategoryIncentive(
+    employee,
+    data,
+    "hotel",
+    stats,
+  );
+  const surrender = calcMonthlyCategoryIncentive(
+    employee,
+    data,
+    "surrender",
+    stats,
+  );
   const promoMonth = employeeLiveBroadcastMonthlyBonus(
     data,
     employee.username,
     year,
     month,
   );
-  return deal + calcIncentiveExcludingAdoption(employee, stats) + promoMonth;
-}
-
-export function calcIncentive(
-  employee: Employee,
-  stats: EmployeeMonthStats,
-): number {
-  const cfg = employee.incentiveConfig;
-  switch (employee.incentiveType as IncentiveType) {
-    case "margin_percent": {
-      const base = cfg.useRevenueForPercent ? stats.totalRevenue : stats.totalMargin;
-      return (base * (cfg.marginPercent ?? 0)) / 100;
-    }
-    case "per_sale":
-      return stats.adoptionCount * (cfg.amountPerSale ?? 0);
-    case "tiered_revenue": {
-      const tiers = [...(cfg.tiers ?? [])].sort(
-        (a, b) => b.minRevenue - a.minRevenue,
-      );
-      const rev = stats.totalRevenue;
-      for (const t of tiers) {
-        if (rev >= t.minRevenue) {
-          return (rev * t.percent) / 100;
-        }
-      }
-      return 0;
-    }
-    default:
-      return 0;
-  }
+  const sum = Number(deal) + hotel + surrender + Number(promoMonth);
+  return Number.isFinite(sum) ? Math.round(sum) : 0;
 }
 
 export function adjustmentForMonth(
@@ -242,6 +292,8 @@ export function calcSeverance(
   asOf: Date = new Date(),
 ): {
   tenureDays: number;
+  /** 근속연수 (일수 ÷ 365) */
+  tenureYears: number;
   avgDailyWage: number;
   estimatedSeverance: number;
   oneYearReached: boolean;
@@ -252,19 +304,27 @@ export function calcSeverance(
     0,
     Math.floor((asOf.getTime() - hire.getTime()) / (1000 * 60 * 60 * 24)),
   );
+  const oneYearDate = new Date(hire);
+  oneYearDate.setFullYear(oneYearDate.getFullYear() + 1);
+  const oneYearReached = asOf >= oneYearDate;
+
   const wages = recentMonthlyWages.filter((w) => w > 0);
   const avgMonthly =
     wages.length > 0
       ? wages.reduce((a, b) => a + b, 0) / wages.length
       : 0;
+  /** 최근 3개월 월 임금(기본급+인센) 평균을 30일로 나눈 1일 평균임금 */
   const avgDailyWage = avgMonthly / 30;
-  const estimatedSeverance =
-    (avgDailyWage * 30 * tenureDays) / 365;
-  const oneYearDate = new Date(hire);
-  oneYearDate.setFullYear(oneYearDate.getFullYear() + 1);
-  const oneYearReached = asOf >= oneYearDate;
+  const tenureYears = tenureDays / 365;
+
+  /** 1년 미만 0원 · 이상 시 근속연수 × 30일 × 1일 평균임금 */
+  const estimatedSeverance = oneYearReached
+    ? Math.round(tenureYears * 30 * avgDailyWage)
+    : 0;
+
   return {
     tenureDays,
+    tenureYears,
     avgDailyWage,
     estimatedSeverance,
     oneYearReached,
@@ -280,6 +340,8 @@ export interface DashboardTotals {
   totalExpenses: number;
   totalPayroll: number;
   operatingProfit: number;
+  vatExemptRevenue: number;
+  vatTaxableRevenue: number;
   vatEstimate: number;
   taxEstimate: number;
   afterTaxProfit: number;
@@ -326,7 +388,7 @@ export function monthDashboardTotals(
 
   let totalPayroll = 0;
   for (const emp of data.employees) {
-    if (!emp.isActive || emp.role === "master") continue;
+    if (!emp.isActive) continue;
     const stats = employeeMonthStats(data, emp.username, year, month);
     const incentive = calcTotalEmployeeIncentive(data, emp, year, month);
     const adj = adjustmentForMonth(data.adjustments, emp.username, year, month);
@@ -337,12 +399,8 @@ export function monthDashboardTotals(
   const operatingProfit =
     totalRevenue - totalCost - totalExpenses - totalPayroll;
 
-  const tax = estimateTaxes(
-    data.settings,
-    totalRevenue,
-    totalCost,
-    operatingProfit,
-  );
+  const vatBreakdown = monthVatBreakdown(data, year, month);
+  const tax = estimateTaxes(data.settings, vatBreakdown, operatingProfit);
 
   return {
     totalRevenue,
@@ -352,28 +410,100 @@ export function monthDashboardTotals(
     totalExpenses,
     totalPayroll,
     operatingProfit,
+    vatExemptRevenue: vatBreakdown.exemptRevenue,
+    vatTaxableRevenue: vatBreakdown.taxableRevenue,
+    ...tax,
+  };
+}
+
+export function dashboardTotalsForRange(
+  data: AppData,
+  start: string,
+  end: string,
+  asOf: Date = new Date(),
+): DashboardTotals {
+  let totalRevenue = 0;
+  let totalCost = 0;
+
+  for (const a of data.adoptions) {
+    if (a.saleDate && isInDateRange(a.saleDate, start, end)) {
+      totalRevenue += a.saleAmount;
+      totalCost += petTotalAcquisitionCostForRecord(a);
+    }
+  }
+  for (const h of data.hotels) {
+    if (isInDateRange(h.checkIn, start, end)) {
+      totalRevenue += h.totalAmount;
+    }
+  }
+  for (const s of data.surrenders) {
+    if (isInDateRange(s.intakeDate, start, end)) {
+      totalRevenue += s.managementFee;
+      totalCost += s.extraCost;
+    }
+  }
+
+  const totalVariableExpenses = data.expenses
+    .filter((e) => isInDateRange(e.expenseDate, start, end))
+    .reduce((sum, e) => sum + e.amount, 0);
+
+  let totalFixedExpenses = 0;
+  eachMonthInRange(start, end, (y, m, overlapDays, daysInMo) => {
+    totalFixedExpenses +=
+      monthFixedExpensesTotal(data.fixedExpenses ?? [], y, m) *
+      (overlapDays / daysInMo);
+  });
+
+  const totalExpenses = totalVariableExpenses + totalFixedExpenses;
+
+  let totalPayroll = 0;
+  for (const emp of data.employees) {
+    if (!emp.isActive) continue;
+    eachMonthInRange(start, end, (y, m, overlapDays, daysInMo) => {
+      const frac = overlapDays / daysInMo;
+      const incentive = calcTotalEmployeeIncentive(data, emp, y, m);
+      const adj = adjustmentForMonth(data.adjustments, emp.username, y, m);
+      const prorated = proratedBaseSalary(emp.baseSalary, y, m, asOf);
+      totalPayroll += frac * (prorated + incentive + adj);
+    });
+  }
+
+  const operatingProfit =
+    totalRevenue - totalCost - totalExpenses - totalPayroll;
+
+  const vatBreakdown = rangeVatBreakdown(data, start, end);
+  const tax = estimateTaxes(data.settings, vatBreakdown, operatingProfit);
+
+  return {
+    totalRevenue,
+    totalCost,
+    totalVariableExpenses,
+    totalFixedExpenses,
+    totalExpenses,
+    totalPayroll,
+    operatingProfit,
+    vatExemptRevenue: vatBreakdown.exemptRevenue,
+    vatTaxableRevenue: vatBreakdown.taxableRevenue,
     ...tax,
   };
 }
 
 export function estimateTaxes(
   settings: TaxSettings,
-  revenue: number,
-  purchaseCost: number,
-  taxableProfit: number,
+  vatBreakdown: ReturnType<typeof monthVatBreakdown>,
+  operatingProfit: number,
 ): {
   vatEstimate: number;
   taxEstimate: number;
   afterTaxProfit: number;
 } {
-  const vatRate = settings.vatRate / 100;
-  const outputVat = revenue * (vatRate / (1 + vatRate));
-  const inputVat = settings.purchaseVatDeductible
-    ? purchaseCost * (vatRate / (1 + vatRate))
-    : 0;
-  const vatEstimate = Math.max(0, outputVat - inputVat);
-  const taxEstimate = Math.max(0, taxableProfit * (settings.corporateTaxRate / 100));
-  const afterTaxProfit = taxableProfit - vatEstimate - taxEstimate;
+  const vatEstimate = estimateVatPayable(settings, vatBreakdown);
+  const corpRate = (settings.corporateTaxRate ?? 9) / 100;
+  const taxEstimate = Math.max(
+    0,
+    Math.round(operatingProfit * corpRate),
+  );
+  const afterTaxProfit = operatingProfit - vatEstimate - taxEstimate;
   return { vatEstimate, taxEstimate, afterTaxProfit };
 }
 

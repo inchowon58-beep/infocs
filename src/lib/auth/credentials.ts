@@ -29,7 +29,7 @@ export function validateCredentials(
   if (found) {
     return {
       username: found.username,
-      role: "employee",
+      role: found.role === "manager" ? "manager" : "employee",
       name: found.name,
     };
   }
