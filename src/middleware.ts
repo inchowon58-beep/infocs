@@ -28,7 +28,11 @@ async function resolveUser(request: NextRequest) {
   if (!token) return null;
   const raw = await verifySessionToken(token);
   if (!raw) return null;
-  return enrichSession(raw);
+  try {
+    return await enrichSession(raw);
+  } catch {
+    return raw;
+  }
 }
 
 export async function middleware(request: NextRequest) {

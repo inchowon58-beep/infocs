@@ -13,39 +13,45 @@ import { normalizeAppData } from "@/lib/store/storage";
 import type { AppData } from "@/lib/types";
 
 export async function GET() {
-  const user = await getSession();
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  try {
+    const user = await getSession();
+    if (!user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
 
-  const tenantId = requireTenantId(user);
-  if (!tenantId) {
-    return NextResponse.json(
-      { error: "업체를 먼저 선택해 주세요.", code: "TENANT_REQUIRED" },
-      { status: 403 },
-    );
-  }
+    const tenantId = requireTenantId(user);
+    if (!tenantId) {
+      return NextResponse.json(
+        { error: "업체를 먼저 선택해 주세요.", code: "TENANT_REQUIRED" },
+        { status: 403 },
+      );
+    }
 
-  if (!isSupabaseServerConfigured()) {
-    return NextResponse.json(
-      {
-        error:
-          getSupabaseConfigError() ??
-          "Supabase server env not configured (URL·SERVICE_ROLE_KEY 확인)",
-      },
-      { status: 503 },
-    );
-  }
+    if (!isSupabaseServerConfigured()) {
+      return NextResponse.json(
+        {
+          error:
+            getSupabaseConfigError() ??
+            "Supabase server env not configured (URL·SERVICE_ROLE_KEY 확인)",
+        },
+        { status: 503 },
+      );
+    }
 
-  const data = await loadAppDataRemoteForTenant(tenantId);
-  if (!data) {
-    return NextResponse.json(
-      { error: "Failed to load app data" },
-      { status: 500 },
-    );
-  }
+    const data = await loadAppDataRemoteForTenant(tenantId);
+    if (!data) {
+      return NextResponse.json(
+        { error: "Failed to load app data" },
+        { status: 500 },
+      );
+    }
 
-  return NextResponse.json({ data, tenantId });
+    return NextResponse.json({ data, tenantId });
+  } catch (e) {
+    const message = e instanceof Error ? e.message : "Internal error";
+    console.error("[app-data] GET", message);
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
 }
 
 export async function PUT(request: Request) {

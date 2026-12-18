@@ -9,7 +9,11 @@ export async function getSession(): Promise<SessionUser | null> {
   if (!token) return null;
   const raw = await verifySessionToken(token);
   if (!raw) return null;
-  return enrichSession(raw);
+  try {
+    return await enrichSession(raw);
+  } catch {
+    return raw;
+  }
 }
 
 export async function getRawSession(): Promise<SessionUser | null> {

@@ -60,6 +60,51 @@ function pickOne<T>(items: T[] | undefined, fallback: T): T {
   return items[0]!;
 }
 
+/** normalizeAll 두 번째 인자용 빈 껍데기 (undefined.map 방지) */
+function emptyNormalizeDefaults(): AppData {
+  return {
+    employees: [],
+    intakeSuppliers: [],
+    contractVendor: {
+      tradeName: "",
+      representative: "",
+      address: "",
+      phone: "",
+      registrationNo: "",
+      sealDataUrl: null,
+    },
+    contractTemplates: [],
+    contractDocuments: [],
+    adoptions: [],
+    hotels: [],
+    surrenders: [],
+    expenses: [],
+    fixedExpenses: [],
+    promotions: [],
+    liveBroadcastMonthlyBonuses: [],
+    adjustments: [],
+    settings: {
+      vatRate: 10,
+      purchaseVatDeductible: true,
+      corporateTaxRate: 9,
+      adoptionPetSaleVatExempt: true,
+      productSalesVatTaxable: true,
+      safeMedicalVatTaxable: true,
+      surrenderVatTaxable: true,
+      hotelVatTaxable: false,
+      incentivePolicy: {
+        adoptionOnMarginPercent: 5,
+        productOnMarginPercent: 10,
+        productOnRevenuePercent: 0,
+        safeMedicalOnAmountPercent: 10,
+      },
+    },
+    auditLogs: [],
+    salesPhones: [],
+    phoneCallLogs: [],
+  };
+}
+
 /** 신규 업체·초기화용 — 메뉴별 샘플 1건 + 마스킹 */
 export function createDemoAppData(): AppData {
   const intakeId = newId();
@@ -207,7 +252,7 @@ export function createDemoAppData(): AppData {
     ],
   };
 
-  return normalizeAll(partial as Partial<AppData>, {} as AppData);
+  return normalizeAll(partial as Partial<AppData>, emptyNormalizeDefaults());
 }
 
 const PHONE_FIELD_NAMES = new Set([

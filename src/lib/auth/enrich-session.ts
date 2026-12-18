@@ -3,6 +3,15 @@ import type { SessionUser } from "@/lib/types";
 
 /** 멀티업체 도입 전 JWT( tenantId·isPlatformMaster 없음 ) 보정 */
 export async function enrichSession(user: SessionUser): Promise<SessionUser> {
+  try {
+    return await enrichSessionInner(user);
+  } catch (e) {
+    console.error("[enrichSession] failed", e);
+    return user;
+  }
+}
+
+async function enrichSessionInner(user: SessionUser): Promise<SessionUser> {
   if (user.tenantId && user.isPlatformMaster) {
     return user;
   }
