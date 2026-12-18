@@ -87,6 +87,7 @@ function normalizeContractDocument(
     signedAt: d.signedAt ?? null,
     signatureDataUrl: d.signatureDataUrl ?? null,
     signToken: d.signToken ?? null,
+    signTokenExpiresAt: d.signTokenExpiresAt ?? null,
     notes: String(d.notes ?? ""),
   };
 }

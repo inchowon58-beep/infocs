@@ -7,6 +7,7 @@ import { ListPaginationBar } from "@/components/ui/ListPagination";
 import { ContractCreateModal } from "@/components/contracts/ContractCreateModal";
 import { ContractDocumentView } from "@/components/contracts/ContractDocumentView";
 import { ContractVendorPanel } from "@/components/contracts/ContractVendorPanel";
+import { ContractSignLinkPanel } from "@/components/contracts/ContractSignLinkPanel";
 import { SignaturePad } from "@/components/contracts/SignaturePad";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -118,6 +119,22 @@ export function ElectronicContractManager() {
 
   function voidDoc(doc: ContractDocument) {
     updateDocument({ ...doc, status: "void" });
+  }
+
+  async function refreshDetailFromServer(docId: string) {
+    try {
+      const res = await fetch("/api/app-data", { credentials: "include" });
+      const json = (await res.json()) as {
+        data?: import("@/lib/types").AppData;
+        error?: string;
+      };
+      if (!res.ok || !json.data) return;
+      commit(json.data);
+      const fresh = json.data.contractDocuments.find((d) => d.id === docId);
+      if (fresh) setDetail(fresh);
+    } catch {
+      /* ignore */
+    }
   }
 
   function saveTemplate(form: ContractTemplate) {
@@ -392,9 +409,25 @@ export function ElectronicContractManager() {
             ) : null}
           </div>
           <div className="no-print space-y-4">
+            {canWrite ? (
+              <ContractSignLinkPanel
+                contract={detail}
+                onContractUpdated={(doc) => updateDocument(doc)}
+              />
+            ) : null}
+            {canWrite ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                onClick={() => void refreshDetailFromServer(detail.id)}
+              >
+                서명 상태 새로고침
+              </Button>
+            ) : null}
             {canWrite && detail.status === "draft" ? (
               <Button type="button" onClick={() => markSent(detail)}>
-                고객 확인·발송 처리
+                고객 확인·발송 처리 (대면만)
               </Button>
             ) : null}
             {canWrite &&

@@ -5,9 +5,17 @@ import { Button } from "@/components/ui/Button";
 
 type Props = {
   onSave: (dataUrl: string) => void;
+  submitLabel?: string;
+  hint?: string;
+  disabled?: boolean;
 };
 
-export function SignaturePad({ onSave }: Props) {
+export function SignaturePad({
+  onSave,
+  submitLabel = "서명 적용",
+  hint = "손가락·스타일러스로 서명해 주세요 (대면 서명용).",
+  disabled = false,
+}: Props) {
   const STROKE_WIDTH = 4.5;
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -103,23 +111,32 @@ export function SignaturePad({ onSave }: Props) {
 
   return (
     <div className="space-y-3">
-      <p className="text-xs text-slate-500">
-        손가락·스타일러스로 서명해 주세요 (대면 서명용).
-      </p>
+      <p className="text-xs text-slate-500">{hint}</p>
       <canvas
         ref={canvasRef}
         className="h-44 w-full touch-none rounded-xl border border-slate-200 bg-white sm:h-48"
-        onPointerDown={onDown}
-        onPointerMove={onMove}
-        onPointerUp={onUp}
-        onPointerLeave={onUp}
+        onPointerDown={disabled ? undefined : onDown}
+        onPointerMove={disabled ? undefined : onMove}
+        onPointerUp={disabled ? undefined : onUp}
+        onPointerLeave={disabled ? undefined : onUp}
       />
       <div className="flex flex-wrap gap-2">
-        <Button type="button" variant="secondary" size="sm" onClick={clear}>
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          onClick={clear}
+          disabled={disabled}
+        >
           지우기
         </Button>
-        <Button type="button" size="sm" onClick={save} disabled={empty}>
-          서명 적용
+        <Button
+          type="button"
+          size="sm"
+          onClick={save}
+          disabled={empty || disabled}
+        >
+          {submitLabel}
         </Button>
       </div>
     </div>

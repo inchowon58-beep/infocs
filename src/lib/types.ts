@@ -361,7 +361,10 @@ export interface ContractDocument {
   signedAt: string | null;
   /** 대면 서명 캔버스 PNG data URL */
   signatureDataUrl: string | null;
+  /** 고객 서명 링크용 (추측 어려운 UUID) */
   signToken: string | null;
+  /** 링크 만료 시각 (ISO). 없으면 만료 없음 */
+  signTokenExpiresAt: string | null;
   notes: string;
 }
 

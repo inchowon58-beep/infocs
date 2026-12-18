@@ -218,6 +218,7 @@ export function createDocumentFromTemplate(
     signedAt: null,
     signatureDataUrl: null,
     signToken,
+    signTokenExpiresAt: null,
     notes: "",
   };
 }
