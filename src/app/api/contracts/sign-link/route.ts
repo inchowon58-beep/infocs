@@ -4,7 +4,11 @@ import {
   buildCustomerSignUrl,
   signLinkExpiryIso,
 } from "@/lib/contract-sign";
-import { loadAppDataRemote, saveAppDataRemote } from "@/lib/store/remote-app-data";
+import { requireTenantId } from "@/lib/auth/tenant-guard";
+import {
+  loadAppDataRemoteForTenant,
+  saveAppDataRemoteForTenant,
+} from "@/lib/store/remote-app-data";
 import {
   getSupabaseConfigError,
   isSupabaseServerConfigured,
@@ -36,12 +40,17 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
   }
 
+  const tenantId = requireTenantId(user);
+  if (!tenantId) {
+    return NextResponse.json({ error: "업체를 먼저 선택해 주세요." }, { status: 403 });
+  }
+
   const contractId = body.contractId?.trim();
   if (!contractId) {
     return NextResponse.json({ error: "contractId required" }, { status: 400 });
   }
 
-  const data = await loadAppDataRemote();
+  const data = await loadAppDataRemoteForTenant(tenantId);
   if (!data) {
     return NextResponse.json({ error: "Failed to load data" }, { status: 500 });
   }
@@ -81,13 +90,13 @@ export async function POST(request: Request) {
     ),
   };
 
-  const saved = await saveAppDataRemote(next);
+  const saved = await saveAppDataRemoteForTenant(tenantId, next);
   if (!saved) {
     return NextResponse.json({ error: "Failed to save" }, { status: 500 });
   }
 
   const origin = new URL(request.url).origin;
-  const url = buildCustomerSignUrl(token, origin);
+  const url = buildCustomerSignUrl(token, origin, tenantId);
 
   return NextResponse.json({
     url,

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth/session";
-import { saveAppDataRemote } from "@/lib/store/remote-app-data";
+import { requireTenantId } from "@/lib/auth/tenant-guard";
+import { saveAppDataRemoteForTenant } from "@/lib/store/remote-app-data";
 import { isSupabaseServerConfigured } from "@/lib/supabase/admin";
 import { normalizeAppData } from "@/lib/store/storage";
 import type { AppData } from "@/lib/types";
@@ -10,6 +11,11 @@ export async function POST(request: Request) {
   const user = await getSession();
   if (!user || user.role !== "master") {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
+  const tenantId = requireTenantId(user);
+  if (!tenantId) {
+    return NextResponse.json({ error: "업체를 먼저 선택해 주세요." }, { status: 403 });
   }
 
   if (!isSupabaseServerConfigured()) {
@@ -30,7 +36,7 @@ export async function POST(request: Request) {
     (body as { data?: AppData }).data ?? body,
   );
 
-  const saved = await saveAppDataRemote(parsed);
+  const saved = await saveAppDataRemoteForTenant(tenantId, parsed);
   if (!saved) {
     return NextResponse.json({ error: "Failed to import" }, { status: 500 });
   }

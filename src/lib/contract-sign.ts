@@ -2,8 +2,15 @@ import type { ContractDocument } from "@/lib/types";
 
 export const SIGN_LINK_TTL_DAYS = 14;
 
-export function buildCustomerSignUrl(token: string, origin: string): string {
+export function buildCustomerSignUrl(
+  token: string,
+  origin: string,
+  tenantId?: string,
+): string {
   const base = origin.replace(/\/+$/, "");
+  if (tenantId && tenantId !== "default") {
+    return `${base}/sign/${encodeURIComponent(tenantId)}/${encodeURIComponent(token)}`;
+  }
   return `${base}/sign/${encodeURIComponent(token)}`;
 }
 

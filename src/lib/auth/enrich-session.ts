@@ -1,0 +1,53 @@
+import { getPlatformSettings, listActiveTenants } from "@/lib/tenant/registry";
+import type { SessionUser } from "@/lib/types";
+
+/** 멀티업체 도입 전 JWT( tenantId·isPlatformMaster 없음 ) 보정 */
+export async function enrichSession(user: SessionUser): Promise<SessionUser> {
+  if (user.tenantId && user.isPlatformMaster) {
+    return user;
+  }
+
+  const platform = await getPlatformSettings();
+  const isPlatformAccount =
+    user.isPlatformMaster === true ||
+    (user.role === "master" && user.username === platform.masterUsername);
+
+  if (isPlatformAccount) {
+    return {
+      ...user,
+      isPlatformMaster: true,
+      name: user.name.includes("플랫폼") ? user.name : "INFOCS 플랫폼 관리자",
+      tenantId: user.tenantId,
+      tenantName: user.tenantName,
+    };
+  }
+
+  if (user.tenantId) {
+    return { ...user, isPlatformMaster: false };
+  }
+
+  const tenants = await listActiveTenants();
+  const fallback = tenants.find((t) => t.id === "default") ?? tenants[0];
+  if (!fallback) {
+    return user;
+  }
+
+  return {
+    ...user,
+    tenantId: fallback.id,
+    tenantName: fallback.name,
+    isPlatformMaster: false,
+  };
+}
+
+export function sessionNeedsCookieRefresh(
+  raw: SessionUser,
+  enriched: SessionUser,
+): boolean {
+  return (
+    raw.tenantId !== enriched.tenantId ||
+    raw.tenantName !== enriched.tenantName ||
+    raw.isPlatformMaster !== enriched.isPlatformMaster ||
+    raw.name !== enriched.name
+  );
+}

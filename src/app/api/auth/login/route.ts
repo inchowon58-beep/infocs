@@ -1,10 +1,7 @@
 import { NextResponse } from "next/server";
-import { validateCredentials } from "@/lib/auth/credentials";
+import { resolveLogin } from "@/lib/auth/resolve-login";
 import { COOKIE_NAME, createSessionToken } from "@/lib/auth/jwt";
-import { createSeedData } from "@/lib/seed";
-import { loadAppDataRemote } from "@/lib/store/remote-app-data";
-import { isSupabaseServerConfigured } from "@/lib/supabase/admin";
-import type { AppData, Employee } from "@/lib/types";
+import type { Employee } from "@/lib/types";
 
 export async function POST(request: Request) {
   const body = (await request.json()) as {
@@ -16,23 +13,36 @@ export async function POST(request: Request) {
   const username = body.username?.trim() ?? "";
   const password = body.password ?? "";
 
-  let data: AppData | undefined;
-  if (isSupabaseServerConfigured()) {
-    data = (await loadAppDataRemote()) ?? undefined;
-  } else if (body.employees && body.employees.length > 0) {
-    data = { ...createSeedData(), employees: body.employees };
-  }
+  const outcome = await resolveLogin(
+    username,
+    password,
+    body.employees,
+  );
 
-  const user = validateCredentials(username, password, data);
-  if (!user) {
+  if (!outcome) {
     return NextResponse.json(
       { error: "아이디 또는 비밀번호가 올바르지 않습니다." },
       { status: 401 },
     );
   }
 
+  let user = outcome.user;
+  let redirect: string;
+
+  if (outcome.kind === "platform_master") {
+    redirect = "/select-tenant";
+  } else {
+    user = outcome.user;
+    redirect =
+      user.role === "master" || user.role === "manager" ? "/dashboard" : "/my";
+  }
+
   const token = await createSessionToken(user);
-  const response = NextResponse.json({ user });
+  const response = NextResponse.json({
+    user,
+    redirect,
+    needsTenantSelect: outcome.kind === "platform_master",
+  });
   response.cookies.set(COOKIE_NAME, token, {
     httpOnly: true,
     sameSite: "lax",

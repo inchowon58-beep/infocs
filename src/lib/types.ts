@@ -291,6 +291,11 @@ export interface SessionUser {
   username: string;
   role: UserRole;
   name: string;
+  /** 선택된 업체 ID (플랫폼 마스터가 업체 미선택 시 없음) */
+  tenantId?: string;
+  tenantName?: string;
+  /** 전체 업체를 관리하는 INFOCS 플랫폼 계정 */
+  isPlatformMaster?: boolean;
 }
 
 export interface AuditChangeLine {

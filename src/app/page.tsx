@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Sparkles } from "lucide-react";
+import { Building2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { isRemoteAppDataEnabled } from "@/lib/store/data-source";
@@ -35,14 +35,13 @@ export default function LoginPage() {
       const json = (await res.json()) as {
         user?: { role: string };
         error?: string;
+        redirect?: string;
       };
       if (!res.ok) {
         setError(json.error ?? "로그인에 실패했습니다.");
         return;
       }
-      const role = json.user?.role;
-      const dest =
-        role === "master" || role === "manager" ? "/dashboard" : "/my";
+      const dest = json.redirect ?? "/select-tenant";
       router.push(dest);
       router.refresh();
     } catch {
@@ -74,13 +73,13 @@ export default function LoginPage() {
       <div className="relative w-full max-w-[420px]">
         <div className="mb-8 flex flex-col items-center text-center">
           <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-600 shadow-xl shadow-indigo-900/50">
-            <Sparkles className="h-7 w-7 text-white" />
+            <Building2 className="h-7 w-7 text-white" />
           </span>
           <h1 className="mt-5 text-2xl font-semibold tracking-tight text-white">
-            지니펫 ERP
+            INFOCS ERP
           </h1>
           <p className="mt-2 text-sm text-slate-400">
-            매출 · 원가 · 급여 · 세무를 한곳에서
+            업체별 매출 · 원가 · 급여 · 세무 통합
           </p>
         </div>
 
@@ -135,7 +134,7 @@ export default function LoginPage() {
         </div>
 
         <p className="mt-6 text-center text-xs text-slate-500">
-          데모: 마스터 infocs · 직원 in1~in3
+          플랫폼 관리: infocs · 업체 마스터·직원은 각 업체 계정
         </p>
       </div>
     </div>

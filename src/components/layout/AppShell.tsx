@@ -106,9 +106,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         {user.name}
                       </span>
                       <span className="text-slate-400"> · {user.username}</span>
+                      {user.tenantName ? (
+                        <span className="ml-2 inline-flex items-center rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-xs font-medium text-slate-700">
+                          {user.tenantName}
+                        </span>
+                      ) : null}
                       <span className="ml-2.5 inline-flex items-center rounded-full border border-indigo-200/60 bg-indigo-50 px-2.5 py-0.5 text-xs font-medium text-indigo-800">
                         {roleBadge(user, staff)}
                       </span>
+                      {user.isPlatformMaster ? (
+                        <a
+                          href="/select-tenant"
+                          className="ml-3 text-xs font-medium text-indigo-600 hover:underline"
+                        >
+                          업체 전환
+                        </a>
+                      ) : null}
                     </p>
                   </header>
                   <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-slate-200/60 bg-white/90 px-4 backdrop-blur-md pt-[env(safe-area-inset-top)] md:hidden">

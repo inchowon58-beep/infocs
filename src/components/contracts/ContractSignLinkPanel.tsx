@@ -9,13 +9,22 @@ import type { ContractDocument } from "@/lib/types";
 
 type Props = {
   contract: ContractDocument;
+  tenantId?: string;
   onContractUpdated: (doc: ContractDocument) => void;
 };
 
-export function ContractSignLinkPanel({ contract, onContractUpdated }: Props) {
+export function ContractSignLinkPanel({
+  contract,
+  tenantId,
+  onContractUpdated,
+}: Props) {
   const [url, setUrl] = useState<string | null>(() =>
     contract.signToken && typeof window !== "undefined"
-      ? buildCustomerSignUrl(contract.signToken, window.location.origin)
+      ? buildCustomerSignUrl(
+          contract.signToken,
+          window.location.origin,
+          tenantId,
+        )
       : null,
   );
   const [expiresAt, setExpiresAt] = useState<string | null>(

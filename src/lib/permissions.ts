@@ -54,6 +54,7 @@ export function roleBadge(
   staff: Employee | undefined,
 ): string {
   if (!user) return "";
+  if (user.isPlatformMaster) return "플랫폼";
   if (user.role === "master") return "마스터";
   if (user.role === "manager") return "매니저";
   if (staff?.canWrite === false) return "직원 (조회)";

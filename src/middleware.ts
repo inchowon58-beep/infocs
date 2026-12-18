@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { enrichSession } from "@/lib/auth/enrich-session";
 import { COOKIE_NAME, verifySessionToken } from "@/lib/auth/jwt";
 
-const protectedPrefixes = [
+const erpPrefixes = [
   "/admin",
   "/dashboard",
   "/my",
@@ -18,37 +19,68 @@ const protectedPrefixes = [
   "/contracts",
 ];
 
+function erpDestination(role: string): string {
+  return role === "master" || role === "manager" ? "/dashboard" : "/my";
+}
+
+async function resolveUser(request: NextRequest) {
+  const token = request.cookies.get(COOKIE_NAME)?.value;
+  if (!token) return null;
+  const raw = await verifySessionToken(token);
+  if (!raw) return null;
+  return enrichSession(raw);
+}
+
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   if (pathname === "/") {
-    const token = request.cookies.get(COOKIE_NAME)?.value;
-    if (token) {
-      const user = await verifySessionToken(token);
-      if (user) {
-        const dest =
-          user.role === "master" || user.role === "manager"
-            ? "/dashboard"
-            : "/my";
-        return NextResponse.redirect(new URL(dest, request.url));
+    const user = await resolveUser(request);
+    if (user) {
+      if (user.isPlatformMaster && !user.tenantId) {
+        return NextResponse.redirect(new URL("/select-tenant", request.url));
+      }
+      if (user.tenantId) {
+        return NextResponse.redirect(new URL(erpDestination(user.role), request.url));
       }
     }
     return NextResponse.next();
   }
 
-  const isProtected = protectedPrefixes.some(
+  if (pathname.startsWith("/platform")) {
+    const user = await resolveUser(request);
+    if (!user) {
+      return NextResponse.redirect(new URL("/", request.url));
+    }
+    if (!user.isPlatformMaster) {
+      return NextResponse.redirect(new URL("/select-tenant", request.url));
+    }
+    return NextResponse.next();
+  }
+
+  if (pathname === "/select-tenant") {
+    const user = await resolveUser(request);
+    if (!user) {
+      return NextResponse.redirect(new URL("/", request.url));
+    }
+    if (user.tenantId && !user.isPlatformMaster) {
+      return NextResponse.redirect(new URL(erpDestination(user.role), request.url));
+    }
+    return NextResponse.next();
+  }
+
+  const isErp = erpPrefixes.some(
     (p) => pathname === p || pathname.startsWith(`${p}/`),
   );
-  if (!isProtected) return NextResponse.next();
+  if (!isErp) return NextResponse.next();
 
-  const token = request.cookies.get(COOKIE_NAME)?.value;
-  if (!token) {
+  const user = await resolveUser(request);
+  if (!user) {
     return NextResponse.redirect(new URL("/", request.url));
   }
 
-  const user = await verifySessionToken(token);
-  if (!user) {
-    return NextResponse.redirect(new URL("/", request.url));
+  if (!user.tenantId) {
+    return NextResponse.redirect(new URL("/select-tenant", request.url));
   }
 
   const masterOnly = ["/admin", "/employees", "/reports", "/audit"];
@@ -75,6 +107,8 @@ export async function middleware(request: NextRequest) {
 export const config = {
   matcher: [
     "/",
+    "/select-tenant",
+    "/platform/:path*",
     "/admin",
     "/admin/:path*",
     "/dashboard/:path*",

@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth/session";
+import { requireTenantId } from "@/lib/auth/tenant-guard";
 import {
-  loadAppDataRemote,
-  saveAppDataRemote,
+  loadAppDataRemoteForTenant,
+  saveAppDataRemoteForTenant,
 } from "@/lib/store/remote-app-data";
 import {
   getSupabaseConfigError,
@@ -17,6 +18,14 @@ export async function GET() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  const tenantId = requireTenantId(user);
+  if (!tenantId) {
+    return NextResponse.json(
+      { error: "업체를 먼저 선택해 주세요.", code: "TENANT_REQUIRED" },
+      { status: 403 },
+    );
+  }
+
   if (!isSupabaseServerConfigured()) {
     return NextResponse.json(
       {
@@ -28,7 +37,7 @@ export async function GET() {
     );
   }
 
-  const data = await loadAppDataRemote();
+  const data = await loadAppDataRemoteForTenant(tenantId);
   if (!data) {
     return NextResponse.json(
       { error: "Failed to load app data" },
@@ -36,13 +45,21 @@ export async function GET() {
     );
   }
 
-  return NextResponse.json({ data });
+  return NextResponse.json({ data, tenantId });
 }
 
 export async function PUT(request: Request) {
   const user = await getSession();
   if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const tenantId = requireTenantId(user);
+  if (!tenantId) {
+    return NextResponse.json(
+      { error: "업체를 먼저 선택해 주세요.", code: "TENANT_REQUIRED" },
+      { status: 403 },
+    );
   }
 
   if (!isSupabaseServerConfigured()) {
@@ -68,13 +85,14 @@ export async function PUT(request: Request) {
   );
 
   try {
-    const saved = await saveAppDataRemote(parsed);
+    const saved = await saveAppDataRemoteForTenant(tenantId, parsed);
     if (!saved) {
       return NextResponse.json({ error: "Failed to save" }, { status: 500 });
     }
     return NextResponse.json({
       data: saved,
       syncedAt: new Date().toISOString(),
+      tenantId,
     });
   } catch (e) {
     const message = e instanceof Error ? e.message : "Failed to save";

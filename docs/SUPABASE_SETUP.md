@@ -1,6 +1,19 @@
-# Supabase 연동 가이드 (지니펫 ERP)
+# Supabase 연동 가이드 (INFOCS ERP)
 
-ERP의 **모든 데이터**(분양·호텔·계약·직원·감사로그 등)는 Supabase 테이블 `app_data` 의 **JSON 한 덩어리**로 저장됩니다.  
+## 멀티 업체(테넌트)
+
+- **플랫폼 마스터** (`erp_platform_settings`, 기본 `infocs` / `infocs070207`): 모든 업체 관리 → `/platform`
+- **업체 마스터**: `erp_tenants` 에 등록된 계정 — 해당 업체 ERP만 마스터 권한
+- **직원**: 각 업체 DB(`payload.employees`)에만 존재 — 다른 업체 데이터 접근 불가
+- **데이터 테이블**: 업체마다 `tm_업체id_app_data` (기존 단일 설치는 `app_data` + 업체 id `default`)
+
+SQL Editor에서 [`supabase/schema.sql`](../supabase/schema.sql) 다음 [**`schema-tenants.sql`**](../supabase/schema-tenants.sql) **전체 실행**이 필요합니다.
+
+기존 `app_data` 데이터는 업체 **`default` (지니펫)** 에 연결됩니다. 업체 ERP 마스터 기본 계정은 `store_master` / `store070207` (플랫폼 `infocs` 와 분리).
+
+---
+
+ERP의 **모든 업체 데이터**(분양·호텔·계약·직원 등)는 업체별 Supabase 테이블의 **JSON 한 덩어리**로 저장됩니다.  
 브라우저 `localStorage` 는 **캐시**만 담당하고, 설정이 켜져 있으면 **Supabase가 기준**입니다.
 
 ---
@@ -16,7 +29,8 @@ ERP의 **모든 데이터**(분양·호텔·계약·직원·감사로그 등)는
 
 1. 왼쪽 **SQL Editor** → **New query**
 2. 저장소의 [`supabase/schema.sql`](../supabase/schema.sql) 내용 **전체 복사** → 붙여넣기 → **Run**
-3. **Table Editor** 에 `app_data` 테이블이 보이면 OK
+3. 이어서 [`supabase/schema-tenants.sql`](../supabase/schema-tenants.sql) **전체 실행** (`erp_tenants`, `erp_platform_settings`)
+4. **Table Editor** 에 `app_data` 테이블이 보이면 OK
 
 ### 1-3. API URL·키 복사
 

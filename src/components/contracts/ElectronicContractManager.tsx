@@ -412,6 +412,7 @@ export function ElectronicContractManager() {
             {canWrite ? (
               <ContractSignLinkPanel
                 contract={detail}
+                tenantId={user?.tenantId}
                 onContractUpdated={(doc) => updateDocument(doc)}
               />
             ) : null}

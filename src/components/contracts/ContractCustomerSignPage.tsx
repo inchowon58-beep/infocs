@@ -27,7 +27,20 @@ type SignApiResponse = {
   expiresAt: string | null;
 };
 
-export function ContractCustomerSignPage({ token }: { token: string }) {
+function signApiPath(token: string, tenantId?: string): string {
+  if (tenantId) {
+    return `/api/sign/${encodeURIComponent(tenantId)}/${encodeURIComponent(token)}`;
+  }
+  return `/api/sign/${encodeURIComponent(token)}`;
+}
+
+export function ContractCustomerSignPage({
+  token,
+  tenantId,
+}: {
+  token: string;
+  tenantId?: string;
+}) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [payload, setPayload] = useState<SignApiResponse | null>(null);
@@ -38,7 +51,7 @@ export function ContractCustomerSignPage({ token }: { token: string }) {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`/api/sign/${encodeURIComponent(token)}`);
+      const res = await fetch(signApiPath(token, tenantId));
       const json = (await res.json()) as SignApiResponse & { error?: string };
       if (!res.ok) {
         setError(json.error ?? "계약서를 불러오지 못했습니다.");
@@ -52,7 +65,7 @@ export function ContractCustomerSignPage({ token }: { token: string }) {
     } finally {
       setLoading(false);
     }
-  }, [token]);
+  }, [token, tenantId]);
 
   useEffect(() => {
     void load();
@@ -62,7 +75,7 @@ export function ContractCustomerSignPage({ token }: { token: string }) {
     setSubmitting(true);
     setError(null);
     try {
-      const res = await fetch(`/api/sign/${encodeURIComponent(token)}`, {
+      const res = await fetch(signApiPath(token, tenantId), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ signatureDataUrl }),
