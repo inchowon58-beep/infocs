@@ -2,6 +2,10 @@ import { MASTER_PASSWORD, MASTER_USERNAME } from "@/lib/seed";
 import { getSupabaseAdmin, isSupabaseServerConfigured } from "@/lib/supabase/admin";
 import { createSeedData } from "@/lib/seed";
 import type { ErpPlatformSettings, ErpTenant } from "@/lib/tenant/types";
+import {
+  DEFAULT_TENANT_DISPLAY_NAME,
+  normalizeTenantDisplayName,
+} from "@/lib/tenant/display-name";
 import { tenantDataTableForId } from "@/lib/tenant/table-name";
 import {
   loadAppDataRemoteForTable,
@@ -10,7 +14,7 @@ import {
 
 export const LEGACY_TENANT: ErpTenant = {
   id: "default",
-  name: "지니펫",
+  name: DEFAULT_TENANT_DISPLAY_NAME,
   dataTable: "app_data",
   masterUsername: MASTER_USERNAME,
   masterPassword: MASTER_PASSWORD,
@@ -31,7 +35,7 @@ type TenantRow = {
 function mapTenant(row: TenantRow): ErpTenant {
   return {
     id: row.id,
-    name: row.name,
+    name: normalizeTenantDisplayName(row.id, row.name),
     dataTable: row.data_table,
     masterUsername: row.master_username,
     masterPassword: row.master_password,

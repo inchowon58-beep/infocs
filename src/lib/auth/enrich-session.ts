@@ -1,3 +1,4 @@
+import { normalizeTenantDisplayName } from "@/lib/tenant/display-name";
 import { getPlatformSettings, listActiveTenants } from "@/lib/tenant/registry";
 import type { SessionUser } from "@/lib/types";
 
@@ -27,12 +28,21 @@ async function enrichSessionInner(user: SessionUser): Promise<SessionUser> {
       isPlatformMaster: true,
       name: user.name.includes("플랫폼") ? user.name : "INFOCS 플랫폼 관리자",
       tenantId: user.tenantId,
-      tenantName: user.tenantName,
+      tenantName: user.tenantId
+        ? normalizeTenantDisplayName(user.tenantId, user.tenantName ?? "")
+        : user.tenantName,
     };
   }
 
   if (user.tenantId) {
-    return { ...user, isPlatformMaster: false };
+    return {
+      ...user,
+      isPlatformMaster: false,
+      tenantName: normalizeTenantDisplayName(
+        user.tenantId,
+        user.tenantName ?? "",
+      ),
+    };
   }
 
   const tenants = await listActiveTenants();

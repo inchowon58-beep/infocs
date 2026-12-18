@@ -149,9 +149,6 @@ export default function SelectTenantPage() {
                 className="rounded-2xl border border-white/10 bg-white/5 p-4"
               >
                 <p className="font-medium">{t.name}</p>
-                <p className="mt-1 text-xs text-slate-500">
-                  ID: {t.id} · DB: {t.dataTable}
-                </p>
                 <Button
                   type="button"
                   className="mt-3 w-full"

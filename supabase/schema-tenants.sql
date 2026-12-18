@@ -58,12 +58,16 @@ values (
   'store070207',
   true
 )
-on conflict (id) do nothing;
+on conflict (id) do update set
+  name = excluded.name,
+  data_table = excluded.data_table,
+  active = excluded.active;
 
--- 이미 한 번 실행한 DB: 업체명만 지니펫으로 맞춤
 update public.erp_tenants
 set name = '지니펫'
-where id = 'default';
+where id = 'default'
+   or name like '%기본 업체%'
+   or name like '%기존 데이터%';
 
 -- ---------------------------------------------------------------------------
 -- 신규 업체용 app_data 테이블 생성 (서비스 롤 전용 RPC)

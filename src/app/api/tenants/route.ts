@@ -4,6 +4,7 @@ import {
   canAccessPlatformAdmin,
   needsTenantSelection,
 } from "@/lib/auth/tenant-guard";
+import { normalizeTenantDisplayName } from "@/lib/tenant/display-name";
 import { listActiveTenants } from "@/lib/tenant/registry";
 
 export async function GET() {
@@ -15,7 +16,7 @@ export async function GET() {
   const tenants = await listActiveTenants();
   const summaries = tenants.map((t) => ({
     id: t.id,
-    name: t.name,
+    name: normalizeTenantDisplayName(t.id, t.name),
     dataTable: t.dataTable,
   }));
 

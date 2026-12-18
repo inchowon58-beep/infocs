@@ -3,6 +3,7 @@ import {
   getPlatformSettings,
   listActiveTenants,
 } from "@/lib/tenant/registry";
+import { DEFAULT_TENANT_DISPLAY_NAME } from "@/lib/tenant/display-name";
 import type { ErpTenant } from "@/lib/tenant/types";
 import { isSupabaseServerConfigured } from "@/lib/supabase/admin";
 import {
@@ -82,12 +83,12 @@ export async function resolveLogin(
       user: {
         ...user,
         tenantId: "default",
-        tenantName: "지니펫",
+        tenantName: DEFAULT_TENANT_DISPLAY_NAME,
         isPlatformMaster: false,
       },
       tenant: {
         id: "default",
-        name: "지니펫",
+        name: DEFAULT_TENANT_DISPLAY_NAME,
         dataTable: "app_data",
         masterUsername: trimmed,
         masterPassword: password,
