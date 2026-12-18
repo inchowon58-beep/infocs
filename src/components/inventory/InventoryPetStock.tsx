@@ -64,6 +64,7 @@ const empty = (species: Species): AdoptionRecord => ({
   aftercareCompensation: false,
   aftercareCompensationNote: "",
   liveBroadcastSale: false,
+  animalRegNo: "",
 });
 
 export function InventoryPetStock({ species }: { species: Species }) {
@@ -87,7 +88,6 @@ export function InventoryPetStock({ species }: { species: Species }) {
         return (
           a.managementNo.toLowerCase().includes(q) ||
           a.breed.toLowerCase().includes(q) ||
-          a.kennelLocation.toLowerCase().includes(q) ||
           a.source.toLowerCase().includes(q) ||
           a.cageNo.toLowerCase().includes(q) ||
           a.color.toLowerCase().includes(q)
@@ -158,7 +158,6 @@ export function InventoryPetStock({ species }: { species: Species }) {
       입고처: a.source,
       장번호: a.cageNo,
       색상: a.color,
-      위치: a.kennelLocation,
       입고금액: a.costAmount,
       경매수수료5_5: extra.auctionFee,
       박스비: extra.boxCost,
@@ -209,7 +208,7 @@ export function InventoryPetStock({ species }: { species: Species }) {
       <div className="flex flex-wrap items-center gap-2">
         <Input
           className="max-w-xs"
-          placeholder="품종, 관리번호, 위치, 입고처"
+          placeholder="품종, 관리번호, 입고처"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
@@ -252,7 +251,6 @@ export function InventoryPetStock({ species }: { species: Species }) {
                 <th>입고처</th>
                 <th>장번호</th>
                 <th>색상</th>
-                <th>견사·묘사</th>
                 <th>비용(총)</th>
                 <th>상태</th>
                 <th></th>
@@ -271,7 +269,6 @@ export function InventoryPetStock({ species }: { species: Species }) {
                   <td>{a.source}</td>
                   <td>{a.cageNo || "—"}</td>
                   <td>{a.color || "—"}</td>
-                  <td>{a.kennelLocation}</td>
                   <td className="text-xs whitespace-nowrap">
                     <span className="block font-medium">{formatCurrency(total)}</span>
                     <span className="block text-slate-500" title="입고+경매5.5%+박스1,000원">
@@ -373,15 +370,6 @@ export function InventoryPetStock({ species }: { species: Species }) {
             <Input
               value={form.color}
               onChange={(e) => setForm({ ...form, color: e.target.value })}
-            />
-          </div>
-          <div>
-            <Label>견사(묘사) 위치</Label>
-            <Input
-              value={form.kennelLocation}
-              onChange={(e) =>
-                setForm({ ...form, kennelLocation: e.target.value })
-              }
             />
           </div>
           <div>

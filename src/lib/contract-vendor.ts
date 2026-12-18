@@ -1,28 +1,22 @@
 import bundledSeal from "@/data/default-vendor-seal.json";
 import type { AppData, ContractVendorInfo } from "@/lib/types";
 
-/** 도장 원본(컴투펫 인천본점) — scripts/build-vendor-seal.mjs 로 재생성 */
+const LEGACY_COM2PET_REG = "630-39-00946";
+
+/** 기본 도장·상호 (INFOCS) — scripts/build-infocs-seal.mjs 로 재생성 */
 export function bundledDefaultVendor(): ContractVendorInfo {
   return {
-    tradeName: "컴투펫 인천본점",
-    representative: "양강원",
-    address: "인천광역시 부평구 평천로 376, 2, 3층(갈산동)",
-    phone: "0505-253-5114",
-    registrationNo: "630-39-00946",
+    tradeName: "인포씨에스 (INFOCS)",
+    representative: "",
+    address: "",
+    phone: "",
+    registrationNo: "",
     sealDataUrl: bundledSeal.dataUrl,
   };
 }
 
 export function defaultContractVendor(): ContractVendorInfo {
-  const bundled = bundledDefaultVendor();
-  return {
-    tradeName: bundled.tradeName,
-    representative: bundled.representative,
-    address: bundled.address,
-    phone: bundled.phone,
-    registrationNo: bundled.registrationNo,
-    sealDataUrl: bundled.sealDataUrl,
-  };
+  return { ...bundledDefaultVendor() };
 }
 
 function isPlaceholderVendor(v: ContractVendorInfo): boolean {
@@ -30,7 +24,17 @@ function isPlaceholderVendor(v: ContractVendorInfo): boolean {
     !v.sealDataUrl &&
     !v.registrationNo.trim() &&
     !v.representative.trim() &&
-    (v.tradeName === "지니펫" || v.tradeName.trim() === "")
+    (v.tradeName === "지니펫" ||
+      v.tradeName === "샘플 매장" ||
+      v.tradeName.trim() === "")
+  );
+}
+
+function isLegacyCom2petVendor(v: ContractVendorInfo): boolean {
+  return (
+    v.tradeName.includes("컴투펫") ||
+    v.registrationNo === LEGACY_COM2PET_REG ||
+    v.representative === "양강원"
   );
 }
 
@@ -39,7 +43,8 @@ export function normalizeContractVendor(
 ): ContractVendorInfo {
   const fallback = defaultContractVendor();
   const base: ContractVendorInfo = {
-    tradeName: String(input?.tradeName ?? fallback.tradeName).trim() || fallback.tradeName,
+    tradeName:
+      String(input?.tradeName ?? fallback.tradeName).trim() || fallback.tradeName,
     representative: String(input?.representative ?? ""),
     address: String(input?.address ?? ""),
     phone: String(input?.phone ?? ""),
@@ -50,21 +55,27 @@ export function normalizeContractVendor(
         : null,
   };
 
-  if (isPlaceholderVendor(base)) {
-    return { ...bundledDefaultVendor() };
+  if (isPlaceholderVendor(base) || isLegacyCom2petVendor(base)) {
+    return {
+      ...bundledDefaultVendor(),
+      representative: base.representative || fallback.representative,
+      address: base.address,
+      phone: base.phone,
+      registrationNo:
+        base.registrationNo && !isLegacyCom2petVendor(base)
+          ? base.registrationNo
+          : fallback.registrationNo,
+      tradeName:
+        base.tradeName &&
+        !base.tradeName.includes("컴투펫") &&
+        base.tradeName !== "샘플 매장"
+          ? base.tradeName
+          : fallback.tradeName,
+    };
   }
 
   if (!base.sealDataUrl) {
     return { ...base, sealDataUrl: fallback.sealDataUrl };
-  }
-
-  const bundled = bundledDefaultVendor();
-  if (
-    bundled.sealDataUrl &&
-    base.registrationNo === bundled.registrationNo &&
-    base.tradeName.includes("컴투펫")
-  ) {
-    return { ...base, sealDataUrl: bundled.sealDataUrl };
   }
 
   return base;

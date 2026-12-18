@@ -45,6 +45,8 @@ const blank = (): SurrenderRecord => ({
   staffUsername: null,
   status: "보호중",
   notes: "",
+  animalRegNo: "",
+  microchipKind: "",
 });
 
 export function InventorySurrenderStock() {

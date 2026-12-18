@@ -8,10 +8,13 @@ export function IntakeSupplierPicker({
   suppliers,
   value,
   onChange,
+  showAddress = false,
 }: {
   suppliers: IntakeSupplier[];
   value: AdoptionRecord;
   onChange: (next: AdoptionRecord) => void;
+  /** 재고·분양 등록에서는 입고처 주소 미사용 */
+  showAddress?: boolean;
 }) {
   const sorted = [...suppliers].sort((a, b) =>
     a.name.localeCompare(b.name, "ko"),
@@ -58,15 +61,17 @@ export function IntakeSupplierPicker({
           }
         />
       </div>
-      <div className="sm:col-span-2">
-        <Label>입고처 주소</Label>
-        <Input
-          value={value.sourceAddress}
-          onChange={(e) =>
-            onChange({ ...value, sourceAddress: e.target.value })
-          }
-        />
-      </div>
+      {showAddress ? (
+        <div className="sm:col-span-2">
+          <Label>입고처 주소</Label>
+          <Input
+            value={value.sourceAddress}
+            onChange={(e) =>
+              onChange({ ...value, sourceAddress: e.target.value })
+            }
+          />
+        </div>
+      ) : null}
     </>
   );
 }

@@ -5,6 +5,7 @@ import {
   defaultPromotions,
   migratePromotionsIfNeeded,
 } from "@/lib/default-promotions";
+import { normalizeMicrochipKind } from "@/lib/microchip";
 import { normalizeSurrenderStatus } from "@/lib/surrender-status";
 import {
   ensureContractTemplates,
@@ -209,6 +210,7 @@ export function normalizeAdoption(
     aftercareCompensation: a.aftercareCompensation ?? false,
     aftercareCompensationNote: a.aftercareCompensationNote ?? "",
     liveBroadcastSale: a.liveBroadcastSale ?? false,
+    animalRegNo: a.animalRegNo ?? "",
   };
 }
 
@@ -306,6 +308,8 @@ export function normalizeSurrender(
     staffUsername: s.staffUsername ?? null,
     status: normalizeSurrenderStatus(s.status),
     notes: s.notes ?? "",
+    animalRegNo: s.animalRegNo ?? "",
+    microchipKind: normalizeMicrochipKind(s.microchipKind),
   };
 }
 

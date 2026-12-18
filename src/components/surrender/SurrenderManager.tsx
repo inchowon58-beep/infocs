@@ -24,7 +24,8 @@ import {
   canManageAllRecords,
   canWriteOperational,
 } from "@/lib/permissions";
-import type { Species, SurrenderRecord } from "@/lib/types";
+import { MICROCHIP_OPTIONS } from "@/lib/microchip";
+import type { MicrochipKind, Species, SurrenderRecord } from "@/lib/types";
 
 const blank = (): SurrenderRecord => ({
   id: "",
@@ -44,6 +45,8 @@ const blank = (): SurrenderRecord => ({
   staffUsername: null,
   status: "보호중",
   notes: "",
+  animalRegNo: "",
+  microchipKind: "",
 });
 
 export function SurrenderManager() {
@@ -199,6 +202,8 @@ export function SurrenderManager() {
                 <th>이름</th>
                 <th>품종</th>
                 <th>성별</th>
+                <th>동물등록</th>
+                <th>칩</th>
                 <th>관리비</th>
                 <th>순수익</th>
                 <th>상태</th>
@@ -213,6 +218,14 @@ export function SurrenderManager() {
                   <td>{s.petName}</td>
                   <td>{s.breed}</td>
                   <td>{s.gender || "-"}</td>
+                  <td className="text-xs">{s.animalRegNo || "—"}</td>
+                  <td className="text-xs">
+                    {s.microchipKind === "external"
+                      ? "외장"
+                      : s.microchipKind === "internal"
+                        ? "내장"
+                        : "—"}
+                  </td>
                   <td>{formatCurrency(s.managementFee)}</td>
                   <td>{formatCurrency(calcSurrenderNet(s.managementFee, s.extraCost))}</td>
                   <td>{normalizeSurrenderStatus(s.status)}</td>
@@ -240,6 +253,25 @@ export function SurrenderManager() {
           <div><Label>품종</Label><Input value={form.breed} onChange={(e) => setForm({ ...form, breed: e.target.value })} /></div>
           <div><Label>성별</Label><Input value={form.gender} onChange={(e) => setForm({ ...form, gender: e.target.value })} /></div>
           <div><Label>나이</Label><Input value={form.age} onChange={(e) => setForm({ ...form, age: e.target.value })} /></div>
+          <div><Label>동물등록번호</Label><Input value={form.animalRegNo} onChange={(e) => setForm({ ...form, animalRegNo: e.target.value })} placeholder="등록번호 입력" /></div>
+          <div>
+            <Label>칩 구분</Label>
+            <Select
+              value={form.microchipKind}
+              onChange={(e) =>
+                setForm({
+                  ...form,
+                  microchipKind: e.target.value as MicrochipKind,
+                })
+              }
+            >
+              {MICROCHIP_OPTIONS.map((o) => (
+                <option key={o.value || "none"} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </Select>
+          </div>
           <div><Label>기존 보호자</Label><Input value={form.prevGuardianName} onChange={(e) => setForm({ ...form, prevGuardianName: e.target.value })} /></div>
           <div><Label>연락처</Label><Input value={form.prevGuardianPhone} onChange={(e) => setForm({ ...form, prevGuardianPhone: e.target.value })} /></div>
           <div className="sm:col-span-2"><Label>주소</Label><Input value={form.prevGuardianAddress} onChange={(e) => setForm({ ...form, prevGuardianAddress: e.target.value })} /></div>

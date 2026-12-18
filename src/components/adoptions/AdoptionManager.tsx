@@ -93,6 +93,7 @@ const empty = (species: Species): AdoptionRecord => ({
   aftercareCompensation: false,
   aftercareCompensationNote: "",
   liveBroadcastSale: false,
+  animalRegNo: "",
 });
 
 export function AdoptionManager({ species }: { species: Species }) {
@@ -325,6 +326,9 @@ export function AdoptionManager({ species }: { species: Species }) {
                   label: "고객",
                   value: a.customerName || "—",
                 },
+                ...(sold && a.animalRegNo
+                  ? [{ label: "동물등록", value: a.animalRegNo }]
+                  : []),
                 {
                   label: sold ? "총판매" : "분양가",
                   value: sold
@@ -376,6 +380,7 @@ export function AdoptionManager({ species }: { species: Species }) {
                 <th>직원인센</th>
                 <th>분양일</th>
                 <th>형태</th>
+                <th>동물등록번호</th>
                 <th>담당</th>
                 <th>고객</th>
                 <th></th>
@@ -492,6 +497,7 @@ export function AdoptionManager({ species }: { species: Species }) {
                     </td>
                     <td>{a.saleDate ? formatDate(a.saleDate) : "보유중"}</td>
                     <td>{a.saleDate ? adoptionSaleTypeLabel(a.saleType) : "—"}</td>
+                    <td className="text-xs">{a.animalRegNo || "—"}</td>
                     <td>{adoptionSellerLabel(data, a)}</td>
                     <td>{a.customerName || "-"}</td>
                     <td>
@@ -583,15 +589,6 @@ export function AdoptionManager({ species }: { species: Species }) {
             <Input
               value={form.color}
               onChange={(e) => setForm({ ...form, color: e.target.value })}
-            />
-          </div>
-          <div>
-            <Label>견사(묘사) 위치</Label>
-            <Input
-              value={form.kennelLocation}
-              onChange={(e) =>
-                setForm({ ...form, kennelLocation: e.target.value })
-              }
             />
           </div>
           <div>
@@ -713,6 +710,17 @@ export function AdoptionManager({ species }: { species: Species }) {
               <option value="visit">방문</option>
               <option value="delivery">배송</option>
             </Select>
+          </div>
+          <div>
+            <Label>동물등록번호</Label>
+            <Input
+              value={form.animalRegNo}
+              disabled={!form.saleDate}
+              placeholder={form.saleDate ? "분양 시 등록번호" : "분양일 입력 후 등록"}
+              onChange={(e) =>
+                setForm({ ...form, animalRegNo: e.target.value })
+              }
+            />
           </div>
           <label className="flex items-center gap-2 text-sm sm:col-span-2">
             <input

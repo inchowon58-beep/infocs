@@ -5,6 +5,9 @@ export type StaffRole = "employee" | "manager";
 
 export type Species = "dog" | "cat";
 
+/** 동물등록 칩 구분 (파양 접수) */
+export type MicrochipKind = "external" | "internal" | "";
+
 export type PaymentMethod = "card" | "cash" | "transfer" | "cash_card";
 
 /** 분양 시 인도 방식 */
@@ -135,6 +138,8 @@ export interface AdoptionRecord {
   aftercareCompensationNote: string;
   /** 라이브방송 경로 분양·판매 (프로모션 추가 인센) */
   liveBroadcastSale: boolean;
+  /** 분양 시 동물등록번호 */
+  animalRegNo: string;
 }
 
 export interface HotelRecord {
@@ -178,6 +183,10 @@ export interface SurrenderRecord {
   staffUsername: string | null;
   status: string;
   notes: string;
+  /** 동물등록번호 */
+  animalRegNo: string;
+  /** 외장칩 / 내장칩 */
+  microchipKind: MicrochipKind;
 }
 
 export type ExpenseCategory =
