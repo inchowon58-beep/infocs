@@ -29,6 +29,27 @@ export default function PlatformAdminPage() {
   });
   const [saving, setSaving] = useState(false);
 
+  async function resetTenantDemo(tenantId: string, name: string) {
+    if (
+      !window.confirm(
+        `「${name}」의 ERP 데이터를 샘플 1건만 남기고 모두 삭제합니다.\n전화번호는 010-111-1111 로 바뀝니다. 계속할까요?`,
+      )
+    ) {
+      return;
+    }
+    setMessage("");
+    const res = await fetch(
+      `/api/platform/tenants/${encodeURIComponent(tenantId)}/reset-demo`,
+      { method: "POST" },
+    );
+    const json = (await res.json()) as { error?: string; message?: string };
+    if (!res.ok) {
+      setMessage(json.error ?? "초기화 실패");
+      return;
+    }
+    setMessage(json.message ?? "샘플 데이터로 초기화했습니다.");
+  }
+
   async function loadTenants() {
     const res = await fetch("/api/platform/tenants");
     if (res.status === 403) {
@@ -125,6 +146,7 @@ export default function PlatformAdminPage() {
                     <th className="py-2 pr-4">ID</th>
                     <th className="py-2 pr-4">DB 테이블</th>
                     <th className="py-2 pr-4">업체 마스터 ID</th>
+                    <th className="py-2 pr-4">샘플 초기화</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -136,6 +158,18 @@ export default function PlatformAdminPage() {
                         {t.dataTable}
                       </td>
                       <td className="py-3 pr-4">{t.masterUsername}</td>
+                      <td className="py-3 pr-4">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="secondary"
+                          onClick={() =>
+                            void resetTenantDemo(t.id, t.name)
+                          }
+                        >
+                          샘플만 남기기
+                        </Button>
+                      </td>
                     </tr>
                   ))}
                 </tbody>

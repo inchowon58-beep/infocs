@@ -5,7 +5,7 @@ import { normalizeAll } from "./normalize-records";
 
 export const STORAGE_KEY = "genipet_erp_data";
 /** localStorage 데이터가 이 버전과 다르면 시드(엑셀 import)로 자동 갱신 */
-export const DATA_VERSION = "dec2026-phone-v1";
+export const DATA_VERSION = "infoss-demo-v2";
 const VERSION_KEY = "genipet_erp_data_version";
 
 let serverSeed: AppData | null = null;

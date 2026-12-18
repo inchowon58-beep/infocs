@@ -27,10 +27,10 @@ export function Sidebar({ user }: { user: SessionUser }) {
           </span>
           <div>
             <p className="text-sm font-semibold tracking-tight text-white">
-              지니펫 ERP
+              INFOCS ERP
             </p>
             <p className="text-[10px] font-medium uppercase tracking-widest text-slate-500">
-              Operations
+              {user.tenantName ?? "Operations"}
             </p>
           </div>
         </div>

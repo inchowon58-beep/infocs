@@ -35,7 +35,7 @@ export function ContractDocumentView({
   className,
   variant = "default",
 }: Props) {
-  const partyAName = vendor.tradeName || "지니펫";
+  const partyAName = vendor.tradeName || "매장명";
   const partyARep = vendor.representative.trim();
   const partyADisplay = partyARep
     ? `${partyAName} (대표 ${partyARep})`

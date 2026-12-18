@@ -103,5 +103,5 @@ export function titleForPath(pathname: string): string {
   for (const [path, title] of Object.entries(TITLE_MAP)) {
     if (pathname.startsWith(path + "/")) return title;
   }
-  return "지니펫 ERP";
+  return "INFOCS ERP";
 }

@@ -20,7 +20,7 @@ const notoSansKr = Noto_Sans_KR({
 });
 
 export const metadata: Metadata = {
-  title: "지니펫 ERP | 통합 운영 관리",
+  title: "INFOCS ERP | 통합 운영 관리",
   description: "매출·원가·지출·급여·세무 통합 관리 플랫폼",
 };
 

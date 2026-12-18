@@ -36,7 +36,7 @@ export function ContractVendorPanel({
     onSave(data, {
       ...defaultContractVendor(),
       ...form,
-      tradeName: form.tradeName.trim() || "지니펫",
+      tradeName: form.tradeName.trim() || "샘플 매장",
       sealDataUrl: form.sealDataUrl,
     });
     setOpen(false);
@@ -137,7 +137,7 @@ export function ContractVendorPanel({
                 onChange={(e) =>
                   setForm({ ...form, tradeName: e.target.value })
                 }
-                placeholder="지니펫"
+                placeholder="매장 상호"
               />
             </div>
             <div>
