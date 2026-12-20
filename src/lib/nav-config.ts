@@ -1,5 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import {
+  ArrowLeftRight,
   BarChart3,
   Building2,
   Cat,
@@ -33,6 +34,7 @@ export const masterNav: NavItem[] = [
   { href: "/phone-calls", label: "전화량 등록", icon: Phone },
   { href: "/employees", label: "직원·급여설정", icon: Users },
   { href: "/audit", label: "변경 이력·복구", icon: History },
+  { href: "/transfers", label: "업체 간 이관", icon: ArrowLeftRight },
   { href: "/reports", label: "세무/순수익", icon: FileSpreadsheet },
   { href: "/contracts", label: "전자계약서", icon: FileSignature },
 ];
@@ -96,6 +98,7 @@ const TITLE_MAP: Record<string, string> = {
   "/reports": "세무",
   "/my": "내 실적",
   "/contracts": "전자계약서",
+  "/transfers": "업체 간 이관",
 };
 
 export function titleForPath(pathname: string): string {

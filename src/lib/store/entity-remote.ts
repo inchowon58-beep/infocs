@@ -1,4 +1,5 @@
 import { migrateContractImagesInAppData } from "@/lib/contract-assets";
+import { loadTransferSettlementsForTenant } from "@/lib/inter-tenant-transfer/settlements";
 import {
   computeEntitySyncChanges,
   ENTITY_TABLE,
@@ -208,16 +209,24 @@ export async function loadFullAppDataForTenant(
   if (!blob) return null;
 
   if (!isRelationalEntitiesEnabled()) {
-    const normalized = normalizeAppData(blob);
+    const settlements = await loadTransferSettlementsForTenant(tenantId);
+    const normalized = normalizeAppData({
+      ...blob,
+      transferSettlements: settlements,
+    });
     const { data: withAssets, migrated } = await migrateContractImagesInAppData(
       tenantId,
       normalized,
     );
+    const withSettlements = {
+      ...withAssets,
+      transferSettlements: settlements,
+    };
     if (migrated) {
       const tableName = resolveDataTableForTenant(tenantId);
-      await saveAppDataRemoteForTable(tableName, withAssets);
+      await saveAppDataRemoteForTable(tableName, withSettlements);
     }
-    return withAssets;
+    return withSettlements;
   }
 
   const entities = await loadSplitEntitiesForTenant(tenantId);
@@ -231,26 +240,44 @@ export async function loadFullAppDataForTenant(
   if (!hasAnyRows && hasBlobRows) {
     await migrateSplitEntitiesFromBlob(tenantId, blob);
     const reloaded = await loadSplitEntitiesForTenant(tenantId);
-    const merged = normalizeAppData({ ...stripSplitEntities(blob), ...reloaded });
+    const settlements = await loadTransferSettlementsForTenant(tenantId);
+    const merged = normalizeAppData({
+      ...stripSplitEntities(blob),
+      ...reloaded,
+      transferSettlements: settlements,
+    });
     const { data: withAssets, migrated } = await migrateContractImagesInAppData(
       tenantId,
       merged,
     );
+    const withSettlements = {
+      ...withAssets,
+      transferSettlements: settlements,
+    };
     if (migrated) {
-      await persistAppDataForTenant(tenantId, withAssets, merged);
+      await persistAppDataForTenant(tenantId, withSettlements, merged);
     }
-    return withAssets;
+    return withSettlements;
   }
 
-  const merged = normalizeAppData({ ...stripSplitEntities(blob), ...entities });
+  const settlements = await loadTransferSettlementsForTenant(tenantId);
+  const merged = normalizeAppData({
+    ...stripSplitEntities(blob),
+    ...entities,
+    transferSettlements: settlements,
+  });
   const { data: withAssets, migrated } = await migrateContractImagesInAppData(
     tenantId,
     merged,
   );
+  const withSettlements = {
+    ...withAssets,
+    transferSettlements: settlements,
+  };
   if (migrated) {
-    await persistAppDataForTenant(tenantId, withAssets, merged);
+    await persistAppDataForTenant(tenantId, withSettlements, merged);
   }
-  return withAssets;
+  return withSettlements;
 }
 
 export async function saveAppDataBlobForTenant(

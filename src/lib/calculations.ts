@@ -376,6 +376,12 @@ export function monthDashboardTotals(
     }
   }
 
+  for (const t of data.transferSettlements ?? []) {
+    if (isInMonth(t.executedAt, year, month)) {
+      totalRevenue += t.revenueAmount;
+    }
+  }
+
   const totalVariableExpenses = data.expenses
     .filter((e) => isInMonth(e.expenseDate, year, month))
     .reduce((sum, e) => sum + e.amount, 0);
@@ -440,6 +446,12 @@ export function dashboardTotalsForRange(
     if (isInDateRange(s.intakeDate, start, end)) {
       totalRevenue += s.managementFee;
       totalCost += s.extraCost;
+    }
+  }
+
+  for (const t of data.transferSettlements ?? []) {
+    if (isInDateRange(t.executedAt.slice(0, 10), start, end)) {
+      totalRevenue += t.revenueAmount;
     }
   }
 

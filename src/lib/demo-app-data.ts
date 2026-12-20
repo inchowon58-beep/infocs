@@ -105,6 +105,7 @@ function emptyNormalizeDefaults(): AppData {
     auditLogs: [],
     salesPhones: [],
     phoneCallLogs: [],
+    transferSettlements: [],
   };
 }
 

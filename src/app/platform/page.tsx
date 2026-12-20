@@ -131,6 +131,18 @@ export default function PlatformAdminPage() {
       </header>
 
       <main className="mx-auto max-w-4xl space-y-8 p-6">
+        <section className="rounded-2xl border border-indigo-100 bg-indigo-50/40 p-4">
+          <p className="text-sm text-slate-700">
+            업체 간 재고·파양 이동 및 매출 정산은{" "}
+            <Link
+              href="/platform/transfers"
+              className="font-medium text-indigo-700 underline-offset-2 hover:underline"
+            >
+              업체 간 이관
+            </Link>
+            에서 처리합니다.
+          </p>
+        </section>
         <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
           <h2 className="text-lg font-semibold text-slate-900">등록된 업체</h2>
           {loading ? (

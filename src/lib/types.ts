@@ -384,7 +384,63 @@ export interface ContractDocument {
   notes: string;
 }
 
+/** 업체 간 이관 실행 시 해당 업체에 기록되는 매출 조정(±) */
+export interface TransferSettlementEntry {
+  id: string;
+  transferId: string;
+  executedAt: string;
+  kind: "adoption" | "surrender";
+  direction: "out" | "in";
+  peerTenantId: string;
+  peerTenantName: string;
+  entityLabel: string;
+  revenueAmount: number;
+  notes: string;
+}
+
+export type InterTenantTransferKind = "adoption" | "surrender";
+
+export type InterTenantTransferStatus =
+  | "awaiting_approvals"
+  | "ready"
+  | "executed"
+  | "rejected"
+  | "cancelled";
+
+export interface InterTenantTransfer {
+  id: string;
+  kind: InterTenantTransferKind;
+  status: InterTenantTransferStatus;
+  fromTenantId: string;
+  toTenantId: string;
+  fromTenantName?: string;
+  toTenantName?: string;
+  sourceRecordId: string;
+  targetRecordId: string | null;
+  receiverManagementNo: string | null;
+  receiverCostAmount: number;
+  senderRevenue: number;
+  receiverRevenue: number;
+  originalTotalCost: number | null;
+  sourceSnapshot: AdoptionRecord | SurrenderRecord;
+  notes: string;
+  createdAt: string;
+  createdByUsername: string;
+  createdByName: string;
+  fromApprovedAt: string | null;
+  fromApprovedBy: string | null;
+  toApprovedAt: string | null;
+  toApprovedBy: string | null;
+  executedAt: string | null;
+  executedByUsername: string | null;
+  executedByName: string | null;
+  rejectedAt: string | null;
+  rejectedBy: string | null;
+  rejectReason: string | null;
+}
+
 export interface AppData {
+  transferSettlements: TransferSettlementEntry[];
   employees: Employee[];
   intakeSuppliers: IntakeSupplier[];
   contractVendor: ContractVendorInfo;

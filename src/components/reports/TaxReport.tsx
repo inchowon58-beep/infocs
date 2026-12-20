@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Input, Label } from "@/components/ui/Input";
 import { useAppData } from "@/hooks/useAppData";
-import { monthDashboardTotals } from "@/lib/calculations";
+import { isInMonth, monthDashboardTotals } from "@/lib/calculations";
 import { formatCurrency } from "@/lib/format";
 import type { TaxSettings } from "@/lib/types";
 
@@ -31,6 +31,13 @@ export function TaxReport() {
   const totals = useMemo(() => {
     if (!data) return null;
     return monthDashboardTotals(data, year, month);
+  }, [data, year, month]);
+
+  const transferRevenue = useMemo(() => {
+    if (!data) return 0;
+    return (data.transferSettlements ?? [])
+      .filter((t) => isInMonth(t.executedAt, year, month))
+      .reduce((sum, t) => sum + t.revenueAmount, 0);
   }, [data, year, month]);
 
   if (!ready || !data || !totals) {
@@ -154,6 +161,12 @@ export function TaxReport() {
               <td className="pl-6">↳ 과세 매출 (용품·안심·파양 등)</td>
               <td>{formatCurrency(totals.vatTaxableRevenue)}</td>
             </tr>
+            {transferRevenue !== 0 ? (
+              <tr className="bg-slate-50/80 text-slate-600">
+                <td className="pl-6">↳ 업체 간 이관 매출 조정 (±)</td>
+                <td>{formatCurrency(transferRevenue)}</td>
+              </tr>
+            ) : null}
             <tr>
               <td>매입원가</td>
               <td>{formatCurrency(totals.totalCost)}</td>

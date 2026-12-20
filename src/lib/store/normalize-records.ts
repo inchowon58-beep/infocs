@@ -33,6 +33,7 @@ import type {
   ContractTemplate,
   SurrenderRecord,
   TaxSettings,
+  TransferSettlementEntry,
 } from "@/lib/types";
 
 const CONTRACT_STATUSES: ContractDocumentStatus[] = [
@@ -375,6 +376,23 @@ export function normalizeSettings(
   };
 }
 
+export function normalizeTransferSettlement(
+  e: Partial<TransferSettlementEntry> & Pick<TransferSettlementEntry, "id">,
+): TransferSettlementEntry {
+  return {
+    id: e.id,
+    transferId: e.transferId ?? "",
+    executedAt: e.executedAt ?? new Date().toISOString(),
+    kind: e.kind === "surrender" ? "surrender" : "adoption",
+    direction: e.direction === "in" ? "in" : "out",
+    peerTenantId: e.peerTenantId ?? "",
+    peerTenantName: e.peerTenantName ?? "",
+    entityLabel: e.entityLabel ?? "",
+    revenueAmount: e.revenueAmount ?? 0,
+    notes: e.notes ?? "",
+  };
+}
+
 export function normalizeAll(parsed: Partial<AppData>, defaults: AppData): AppData {
   const settings = normalizeSettings(
     parsed.settings as Partial<TaxSettings> | undefined,
@@ -389,6 +407,13 @@ export function normalizeAll(parsed: Partial<AppData>, defaults: AppData): AppDa
   );
 
   return {
+    transferSettlements: (
+      Array.isArray(parsed.transferSettlements)
+        ? parsed.transferSettlements
+        : (defaults.transferSettlements ?? [])
+    ).map((e) =>
+      normalizeTransferSettlement(e as TransferSettlementEntry),
+    ),
     contractVendor: normalizeContractVendor(
       parsed.contractVendor ?? defaults.contractVendor,
     ),

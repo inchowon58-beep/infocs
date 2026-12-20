@@ -17,6 +17,7 @@ const erpPrefixes = [
   "/audit",
   "/phone-calls",
   "/contracts",
+  "/transfers",
 ];
 
 function erpDestination(role: string): string {
@@ -87,7 +88,7 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(new URL("/select-tenant", request.url));
   }
 
-  const masterOnly = ["/admin", "/employees", "/reports", "/audit"];
+  const masterOnly = ["/admin", "/employees", "/reports", "/audit", "/transfers"];
   if (
     masterOnly.some((p) => pathname === p || pathname.startsWith(`${p}/`)) &&
     user.role !== "master"
@@ -127,5 +128,6 @@ export const config = {
     "/audit/:path*",
     "/phone-calls/:path*",
     "/contracts/:path*",
+    "/transfers/:path*",
   ],
 };

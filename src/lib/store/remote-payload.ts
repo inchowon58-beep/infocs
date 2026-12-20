@@ -42,6 +42,7 @@ export function emptyAuditSnapshotPayload(): AppDataPayload {
     settings: seed.settings,
     salesPhones: [],
     phoneCallLogs: [],
+    transferSettlements: [],
   };
 }
 
