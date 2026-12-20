@@ -1,5 +1,6 @@
 ﻿"use client";
 
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import { PageToolbar } from "@/components/PageToolbar";
 import { Button } from "@/components/ui/Button";
@@ -138,7 +139,17 @@ export function SurrenderManager() {
 
   return (
     <div>
-      <h1 className="page-heading mb-4">파양 관리</h1>
+      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <h1 className="page-heading">파양 관리</h1>
+        <Link href="/surrender/in-care">
+          <Button type="button" variant="secondary" size="sm" className="w-full sm:w-auto">
+            보유중 목록보기
+            {monthSummary
+              ? ` (${monthSummary.inCareCount.toLocaleString("ko-KR")}마리)`
+              : ""}
+          </Button>
+        </Link>
+      </div>
       {!canWrite ? (
         <p className="mb-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
           작성·수정 권한이 없습니다. 조회만 가능합니다.

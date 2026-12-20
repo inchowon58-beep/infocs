@@ -49,7 +49,12 @@ const blank = (): SurrenderRecord => ({
   microchipKind: "",
 });
 
-export function InventorySurrenderStock() {
+export function InventorySurrenderStock({
+  view = "full",
+}: {
+  /** 파양관리에서 보호중만 보는 전용 목록 */
+  view?: "full" | "inCare";
+}) {
   const user = useSession();
   const staff = useStaffProfile();
   const userRole = user?.role;
@@ -66,6 +71,7 @@ export function InventorySurrenderStock() {
   const [listMode, setListMode] = useState<"active" | "month" | "all">(
     "active",
   );
+  const inCareOnly = view === "inCare";
 
   const employees = data?.employees.filter((e) => e.isActive) ?? [];
 
@@ -73,9 +79,14 @@ export function InventorySurrenderStock() {
     if (!data) return [];
     const q = search.trim().toLowerCase();
     return data.surrenders.filter((s) => {
-      if (listMode === "active" && !isSurrenderInCare(s.status)) return false;
-      if (listMode === "month" && !isInMonth(s.intakeDate, year, month)) {
-        return false;
+      if (userRole === "employee" && s.staffUsername !== userName) return false;
+      if (inCareOnly) {
+        if (!isSurrenderInCare(s.status)) return false;
+      } else {
+        if (listMode === "active" && !isSurrenderInCare(s.status)) return false;
+        if (listMode === "month" && !isInMonth(s.intakeDate, year, month)) {
+          return false;
+        }
       }
       if (!q) return true;
       return (
@@ -84,7 +95,7 @@ export function InventorySurrenderStock() {
         s.prevGuardianName.toLowerCase().includes(q)
       );
     });
-  }, [data, listMode, year, month, search]);
+  }, [data, inCareOnly, listMode, year, month, search, userRole, userName]);
 
   const listPagination = useListPagination(rows);
 
@@ -128,27 +139,39 @@ export function InventorySurrenderStock() {
   if (!user) return <p className="text-sm text-slate-500">세션 확인 중…</p>;
   if (!ready || !data) return <p className="text-sm text-slate-500">로딩 중…</p>;
 
-  const activeCount = data.surrenders.filter((s) =>
-    isSurrenderInCare(s.status),
+  const activeCount = data.surrenders.filter(
+    (s) =>
+      isSurrenderInCare(s.status) &&
+      (userRole !== "employee" || s.staffUsername === userName),
   ).length;
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
         <Link
-          href="/inventory"
+          href={inCareOnly ? "/surrender" : "/inventory"}
           className="inline-flex items-center text-sm text-slate-600 hover:text-slate-900"
         >
           <ChevronLeft className="mr-0.5 h-4 w-4" />
-          재고 관리
+          {inCareOnly ? "파양 관리" : "재고 관리"}
         </Link>
-        <h1 className="page-heading">파양견 재고</h1>
-        <span className="rounded-md bg-slate-100 px-2 py-1 text-xs text-slate-600">
-          보호중 {activeCount}마리
+        <h1 className="page-heading">
+          {inCareOnly ? "보유중 목록" : "파양견 재고"}
+        </h1>
+        <span className="rounded-md bg-blue-50 px-2 py-1 text-xs font-medium text-blue-800">
+          보유중 {activeCount}마리
         </span>
       </div>
 
+      {inCareOnly ? (
+        <p className="text-sm text-slate-600">
+          상태가 <strong>보호중</strong>인 아이만 표시됩니다. 입양·폐사 처리는
+          수정에서 상태를 변경하세요.
+        </p>
+      ) : null}
+
       <div className="flex flex-wrap items-center gap-2">
+        {!inCareOnly ? (
         <select
           className="rounded-md border border-slate-200 px-2 py-1.5 text-sm"
           value={listMode}
@@ -160,7 +183,8 @@ export function InventorySurrenderStock() {
           <option value="month">월별 접수</option>
           <option value="all">전체</option>
         </select>
-        {listMode === "month" ? (
+        ) : null}
+        {!inCareOnly && listMode === "month" ? (
           <>
             <select
               className="rounded-md border border-slate-200 px-2 py-1.5 text-sm"

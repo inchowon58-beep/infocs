@@ -91,6 +91,7 @@ const TITLE_MAP: Record<string, string> = {
   "/adoptions/cat": "고양이 분양",
   "/hotel": "호텔",
   "/surrender": "파양",
+  "/surrender/in-care": "파양 보유중",
   "/inventory": "재고",
   "/expenses": "비용",
   "/employees": "직원·급여",

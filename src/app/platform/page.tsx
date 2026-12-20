@@ -47,7 +47,12 @@ export default function PlatformAdminPage() {
       setMessage(json.error ?? "초기화 실패");
       return;
     }
-    setMessage(json.message ?? "샘플 데이터로 초기화했습니다.");
+    const counts = (json as { counts?: { adoptions: number; surrenders: number } })
+      .counts;
+    const extra = counts
+      ? ` (샘플: 분양 ${counts.adoptions}·파양 ${counts.surrenders})`
+      : "";
+    setMessage((json.message ?? "샘플 데이터로 초기화했습니다.") + extra);
   }
 
   async function loadTenants() {

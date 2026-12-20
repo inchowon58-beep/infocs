@@ -33,6 +33,21 @@ export async function loadTransferSettlementsForTenant(
   }));
 }
 
+export async function deleteTransferSettlementsForTenant(
+  tenantId: string,
+): Promise<void> {
+  const sb = getSupabaseAdmin();
+  if (!sb) throw new Error("Supabase not configured");
+  const { error } = await sb
+    .from("erp_transfer_settlements")
+    .delete()
+    .eq("tenant_id", tenantId);
+  if (error) {
+    if (error.message.includes("does not exist")) return;
+    throw new Error(`transfer settlement delete: ${error.message}`);
+  }
+}
+
 export async function insertTransferSettlements(
   rows: TransferSettlementEntry[],
   tenantId: string,

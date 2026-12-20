@@ -1,5 +1,9 @@
 import { migrateContractImagesInAppData } from "@/lib/contract-assets";
-import { loadTransferSettlementsForTenant } from "@/lib/inter-tenant-transfer/settlements";
+import {
+  deleteTransferSettlementsForTenant,
+  loadTransferSettlementsForTenant,
+} from "@/lib/inter-tenant-transfer/settlements";
+import { createDemoAppData } from "@/lib/demo-app-data";
 import {
   computeEntitySyncChanges,
   ENTITY_TABLE,
@@ -24,6 +28,7 @@ import {
   loadAppDataRemoteForTable,
   resolveDataTableForTenant,
   saveAppDataRemoteForTable,
+  saveAppDataRemoteForTenant,
 } from "@/lib/store/remote-app-data";
 import type {
   AdoptionRecord,
@@ -181,24 +186,89 @@ export async function applyEntitySyncChanges(
   }
 }
 
+export async function deleteAllEntityRowsForTenant(
+  tenantId: string,
+): Promise<void> {
+  const sb = getSupabaseAdmin();
+  if (!sb) throw new Error("Supabase not configured");
+
+  for (const key of SPLIT_ENTITY_KEYS) {
+    const table = ENTITY_TABLE[key];
+    const { error } = await sb.from(table).delete().eq("tenant_id", tenantId);
+    if (error) {
+      if (error.message.includes("does not exist")) continue;
+      throw new Error(`${table} delete all: ${error.message}`);
+    }
+  }
+}
+
+async function deleteInterTenantTransfersForTenant(
+  tenantId: string,
+): Promise<void> {
+  const sb = getSupabaseAdmin();
+  if (!sb) return;
+  const { error } = await sb
+    .from("erp_inter_tenant_transfers")
+    .delete()
+    .or(`from_tenant_id.eq.${tenantId},to_tenant_id.eq.${tenantId}`);
+  if (error) {
+    if (error.message.includes("does not exist")) return;
+    throw new Error(`inter-tenant transfers delete: ${error.message}`);
+  }
+}
+
 export async function replaceAllEntitiesForTenant(
   tenantId: string,
   data: AppData,
 ): Promise<void> {
+  await deleteAllEntityRowsForTenant(tenantId);
+
   const changes: EntitySyncChange[] = SPLIT_ENTITY_KEYS.map((key) => ({
     entity: key,
     upserts: [...(data[key] as unknown[])],
     deletes: [],
   }));
 
-  for (const key of SPLIT_ENTITY_KEYS) {
-    const table = ENTITY_TABLE[key];
-    const sb = getSupabaseAdmin();
-    if (!sb) return;
-    await sb.from(table).delete().eq("tenant_id", tenantId);
+  await applyEntitySyncChanges(tenantId, changes);
+}
+
+/**
+ * 업체 ERP를 샘플 1건 수준으로 완전 초기화 (row 테이블·이관·blob).
+ */
+export async function resetTenantToDemoData(
+  tenantId: string,
+): Promise<AppData> {
+  const sb = getSupabaseAdmin();
+  if (!sb) throw new Error("Supabase not configured");
+
+  await deleteAllEntityRowsForTenant(tenantId);
+  await deleteTransferSettlementsForTenant(tenantId);
+  await deleteInterTenantTransfersForTenant(tenantId);
+
+  const demo = normalizeAppData(createDemoAppData());
+  demo.transferSettlements = [];
+
+  if (isRelationalEntitiesEnabled()) {
+    await applyEntitySyncChanges(
+      tenantId,
+      SPLIT_ENTITY_KEYS.map((key) => ({
+        entity: key,
+        upserts: [...(demo[key] as unknown[])],
+        deletes: [],
+      })),
+    );
+    const savedBlob = await saveAppDataBlobForTenant(tenantId, demo);
+    if (!savedBlob) throw new Error("설정 blob 저장 실패");
+    return normalizeAppData({
+      ...savedBlob,
+      ...pickSplitEntities(demo),
+      transferSettlements: [],
+    });
   }
 
-  await applyEntitySyncChanges(tenantId, changes);
+  const saved = await saveAppDataRemoteForTenant(tenantId, demo);
+  if (!saved) throw new Error("데이터 저장 실패");
+  return saved;
 }
 
 export async function loadFullAppDataForTenant(
