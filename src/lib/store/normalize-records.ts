@@ -18,6 +18,7 @@ import type {
   AdoptionRecord,
   AppData,
   Employee,
+  ExpenseRecord,
   HotelRecord,
   IntakeSupplier,
   FixedExpenseRecord,
@@ -59,7 +60,7 @@ function normalizeContractTemplate(t: Partial<ContractTemplate>): ContractTempla
   };
 }
 
-function normalizeContractDocument(
+export function normalizeContractDocument(
   d: Partial<ContractDocument>,
 ): ContractDocument {
   const status = CONTRACT_STATUSES.includes(
@@ -141,6 +142,10 @@ export function normalizeEmployee(
     title: e.title ?? "",
     phone: e.phone ?? "",
     hireDate: e.hireDate ?? "",
+    leftDate:
+      typeof e.leftDate === "string" && e.leftDate.length > 0
+        ? e.leftDate
+        : null,
     baseSalary: e.baseSalary ?? 0,
     incentiveType: e.incentiveType ?? "margin_percent",
     incentiveConfig: e.incentiveConfig ?? { marginPercent: 10 },
@@ -268,6 +273,20 @@ export function normalizeHotel(h: Partial<HotelRecord> & Pick<HotelRecord, "id">
     paymentCashAmount: h.paymentCashAmount ?? 0,
     paymentCardAmount: h.paymentCardAmount ?? 0,
     notes: h.notes ?? "",
+  };
+}
+
+export function normalizeExpense(
+  e: Partial<ExpenseRecord> & Pick<ExpenseRecord, "id">,
+): ExpenseRecord {
+  return {
+    id: e.id,
+    expenseDate: e.expenseDate ?? "",
+    category: e.category ?? "기타",
+    description: e.description ?? "",
+    amount: e.amount ?? 0,
+    paymentType: e.paymentType ?? "",
+    notes: e.notes ?? "",
   };
 }
 

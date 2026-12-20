@@ -22,6 +22,7 @@ import {
   previewTemplateBody,
 } from "@/lib/contracts";
 import { formatDate } from "@/lib/format";
+import { resolveSignatureForSave } from "@/lib/contract-assets-client";
 import { printContractFromPage } from "@/lib/print-contract";
 import { canWriteOperational } from "@/lib/permissions";
 import type {
@@ -108,13 +109,20 @@ export function ElectronicContractManager() {
     });
   }
 
-  function applySignature(doc: ContractDocument, dataUrl: string) {
-    updateDocument({
-      ...doc,
-      signatureDataUrl: dataUrl,
-      status: "signed",
-      signedAt: new Date().toISOString(),
-    });
+  async function applySignature(doc: ContractDocument, dataUrl: string) {
+    try {
+      const signatureDataUrl = await resolveSignatureForSave(doc.id, dataUrl);
+      updateDocument({
+        ...doc,
+        signatureDataUrl,
+        status: "signed",
+        signedAt: new Date().toISOString(),
+      });
+    } catch (e) {
+      window.alert(
+        e instanceof Error ? e.message : "서명 이미지를 서버에 올리지 못했습니다.",
+      );
+    }
   }
 
   function voidDoc(doc: ContractDocument) {

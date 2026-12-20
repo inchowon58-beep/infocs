@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth/session";
 import { requireTenantId } from "@/lib/auth/tenant-guard";
-import { saveAppDataRemoteForTenant } from "@/lib/store/remote-app-data";
+import { persistAppDataForTenant } from "@/lib/store/entity-remote";
 import { isSupabaseServerConfigured } from "@/lib/supabase/admin";
 import { normalizeAppData } from "@/lib/store/storage";
 import type { AppData } from "@/lib/types";
@@ -36,7 +36,7 @@ export async function POST(request: Request) {
     (body as { data?: AppData }).data ?? body,
   );
 
-  const saved = await saveAppDataRemoteForTenant(tenantId, parsed);
+  const saved = await persistAppDataForTenant(tenantId, parsed, null);
   if (!saved) {
     return NextResponse.json({ error: "Failed to import" }, { status: 500 });
   }

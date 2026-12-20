@@ -155,9 +155,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <div className="mx-auto mb-4 max-w-[1600px] rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900">
                     <strong>Supabase 저장 실패:</strong> {syncError}
                     <span className="mt-1 block text-xs text-red-800/90">
-                      화면에는 보이지만 서버 DB에는 반영되지 않았을 수 있습니다.
-                      Vercel 환경 변수·<code className="mx-0.5">app_data</code>{" "}
-                      테이블을 확인한 뒤 다시 저장해 주세요.
+                      {syncError.includes("용량 초과") ||
+                      syncError.includes("(413)") ? (
+                        <>
+                          브라우저에는 반영됐지만 Supabase에는 저장되지 않았을 수
+                          있습니다. ERP는 한 번에 전체 데이터(JSON)를
+                          올리므로 재고·계약·이력이 쌓이면 전송 한도에 걸릴 수
+                          있습니다.
+                        </>
+                      ) : (
+                        <>
+                          화면에는 보이지만 서버 DB에는 반영되지 않았을 수
+                          있습니다. Vercel 환경 변수·
+                          <code className="mx-0.5">app_data</code> 테이블을
+                          확인한 뒤 다시 저장해 주세요.
+                        </>
+                      )}
                     </span>
                   </div>
                 ) : null}

@@ -2,13 +2,16 @@ import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth/session";
 import { requireTenantId } from "@/lib/auth/tenant-guard";
 import {
-  loadAppDataRemoteForTenant,
-  saveAppDataRemoteForTenant,
-} from "@/lib/store/remote-app-data";
+  loadFullAppDataForTenant,
+  saveAppDataBlobForTenant,
+} from "@/lib/store/entity-remote";
 import {
   getSupabaseConfigError,
   isSupabaseServerConfigured,
 } from "@/lib/supabase/admin";
+import { migrateContractImagesInAppData } from "@/lib/contract-assets";
+import { getServerSeed } from "@/lib/store/storage";
+import { appDataForRemoteSave } from "@/lib/store/remote-payload";
 import { normalizeAppData } from "@/lib/store/storage";
 import type { AppData } from "@/lib/types";
 
@@ -38,7 +41,7 @@ export async function GET() {
       );
     }
 
-    const data = await loadAppDataRemoteForTenant(tenantId);
+    const data = await loadFullAppDataForTenant(tenantId);
     if (!data) {
       return NextResponse.json(
         { error: "Failed to load app data" },
@@ -89,9 +92,15 @@ export async function PUT(request: Request) {
   const parsed = normalizeAppData(
     (body as { data?: AppData }).data ?? body,
   );
+  const forDb = appDataForRemoteSave(parsed);
+  const { data: blobForDb } = await migrateContractImagesInAppData(tenantId, {
+    ...getServerSeed(),
+    ...forDb,
+    contractDocuments: parsed.contractDocuments ?? [],
+  });
 
   try {
-    const saved = await saveAppDataRemoteForTenant(tenantId, parsed);
+    const saved = await saveAppDataBlobForTenant(tenantId, blobForDb);
     if (!saved) {
       return NextResponse.json({ error: "Failed to save" }, { status: 500 });
     }

@@ -6,9 +6,9 @@ import {
 } from "@/lib/contract-sign";
 import { requireTenantId } from "@/lib/auth/tenant-guard";
 import {
-  loadAppDataRemoteForTenant,
-  saveAppDataRemoteForTenant,
-} from "@/lib/store/remote-app-data";
+  loadFullAppDataForTenant,
+  persistAppDataForTenant,
+} from "@/lib/store/entity-remote";
 import {
   getSupabaseConfigError,
   isSupabaseServerConfigured,
@@ -50,7 +50,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "contractId required" }, { status: 400 });
   }
 
-  const data = await loadAppDataRemoteForTenant(tenantId);
+  const data = await loadFullAppDataForTenant(tenantId);
   if (!data) {
     return NextResponse.json({ error: "Failed to load data" }, { status: 500 });
   }
@@ -90,7 +90,7 @@ export async function POST(request: Request) {
     ),
   };
 
-  const saved = await saveAppDataRemoteForTenant(tenantId, next);
+  const saved = await persistAppDataForTenant(tenantId, next, data);
   if (!saved) {
     return NextResponse.json({ error: "Failed to save" }, { status: 500 });
   }

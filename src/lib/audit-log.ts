@@ -7,7 +7,7 @@ import type {
   UserRole,
 } from "./types";
 
-export const MAX_AUDIT_LOG_ENTRIES = 40;
+export const MAX_AUDIT_LOG_ENTRIES = 20;
 
 export type AppDataPayload = Omit<AppData, "auditLogs">;
 
@@ -58,7 +58,17 @@ const SETTINGS_LABELS: Record<string, string> = {
 };
 
 function clonePayload(p: AppDataPayload): AppDataPayload {
-  return structuredClone(p);
+  const clone = structuredClone(p);
+  if (clone.contractVendor?.sealDataUrl) {
+    clone.contractVendor = { ...clone.contractVendor, sealDataUrl: null };
+  }
+  if (Array.isArray(clone.contractDocuments)) {
+    clone.contractDocuments = clone.contractDocuments.map((doc) => ({
+      ...doc,
+      signatureDataUrl: null,
+    }));
+  }
+  return clone;
 }
 
 function maskField(key: string, value: unknown): string {

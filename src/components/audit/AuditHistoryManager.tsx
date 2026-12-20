@@ -13,6 +13,7 @@ import {
   restoreFromAuditEntry,
   updateAuditLogNote,
 } from "@/lib/audit-log";
+import { hasRestorableAuditSnapshot } from "@/lib/store/remote-payload";
 import { getAuditActor } from "@/lib/audit-actor";
 import { formatDate } from "@/lib/format";
 import type { AuditLogEntry } from "@/lib/types";
@@ -35,6 +36,12 @@ export function AuditHistoryManager() {
   if (!data) return <p className="text-sm text-slate-500">로딩 중…</p>;
 
   function restore(entry: AuditLogEntry) {
+    if (!hasRestorableAuditSnapshot(entry.snapshotBefore)) {
+      alert(
+        "이 이력에는 복구용 스냅샷이 없습니다. 같은 PC에서 최근에 기록된 이력만 복구할 수 있습니다.",
+      );
+      return;
+    }
     if (
       !confirm(
         `이 시점(${formatDate(entry.createdAt)}) 직전 데이터로 복구합니다. 현재 데이터는 덮어씌워집니다. 계속할까요?`,

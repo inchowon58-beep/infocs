@@ -4,6 +4,11 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Input, Label } from "@/components/ui/Input";
+import {
+  removeStoredContractAsset,
+  resolveVendorSealForSave,
+} from "@/lib/contract-assets-client";
+import { isContractImageDataUrl } from "@/lib/contract-asset-url";
 import { defaultContractVendor } from "@/lib/contract-vendor";
 import type { AppData, ContractVendorInfo } from "@/lib/types";
 
@@ -32,14 +37,21 @@ export function ContractVendorPanel({
     vendor.phone.trim() &&
     vendor.address.trim();
 
-  function save() {
-    onSave(data, {
-      ...defaultContractVendor(),
-      ...form,
-      tradeName: form.tradeName.trim() || "샘플 매장",
-      sealDataUrl: form.sealDataUrl,
-    });
-    setOpen(false);
+  async function save() {
+    try {
+      const sealDataUrl = await resolveVendorSealForSave(form.sealDataUrl);
+      onSave(data, {
+        ...defaultContractVendor(),
+        ...form,
+        tradeName: form.tradeName.trim() || "샘플 매장",
+        sealDataUrl,
+      });
+      setOpen(false);
+    } catch (e) {
+      window.alert(
+        e instanceof Error ? e.message : "도장 이미지를 서버에 올리지 못했습니다.",
+      );
+    }
   }
 
   function onSealFile(file: File | null) {
@@ -48,9 +60,8 @@ export function ContractVendorPanel({
       window.alert("이미지 파일(PNG, JPG 등)만 등록할 수 있습니다.");
       return;
     }
-  /** localStorage 부담 — 약 800KB 이하 권장 */
-    if (file.size > 900_000) {
-      window.alert("도장 이미지는 900KB 이하로 올려 주세요.");
+    if (file.size > 2_000_000) {
+      window.alert("도장 이미지는 2MB 이하로 올려 주세요.");
       return;
     }
     const reader = new FileReader();
@@ -176,8 +187,8 @@ export function ContractVendorPanel({
             <div className="sm:col-span-2">
               <Label>사업자 도장 이미지</Label>
               <p className="mb-2 text-xs text-slate-500">
-                PNG·JPG 권장 (900KB 이하). 저장하면 모든 계약서 갑(인)란에
-                표시됩니다.
+                PNG·JPG 권장 (2MB 이하). 저장 시 Supabase Storage에 올라가며
+                계약서 갑(인)란에 표시됩니다.
               </p>
               <div className="flex flex-wrap items-center gap-3">
                 <input
@@ -202,7 +213,15 @@ export function ContractVendorPanel({
                     type="button"
                     size="sm"
                     variant="secondary"
-                    onClick={() => setForm({ ...form, sealDataUrl: null })}
+                    onClick={() => {
+                      if (
+                        form.sealDataUrl &&
+                        !isContractImageDataUrl(form.sealDataUrl)
+                      ) {
+                        void removeStoredContractAsset(form.sealDataUrl);
+                      }
+                      setForm({ ...form, sealDataUrl: null });
+                    }}
                   >
                     도장 삭제
                   </Button>

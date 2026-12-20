@@ -87,6 +87,8 @@ export interface Employee {
   title: string;
   phone: string;
   hireDate: string;
+  /** 퇴사일 (YYYY-MM-DD). isActive 가 false 일 때 */
+  leftDate: string | null;
   baseSalary: number;
   incentiveType: IncentiveType;
   incentiveConfig: IncentiveConfig;
@@ -341,7 +343,7 @@ export interface ContractVendorInfo {
   address: string;
   phone: string;
   registrationNo: string;
-  /** PNG/JPG 도장 이미지 (data URL) */
+  /** 도장 이미지 — Supabase Storage 공개 URL (로컬 전용 시 data URL) */
   sealDataUrl: string | null;
 }
 
@@ -373,7 +375,7 @@ export interface ContractDocument {
   createdByUsername: string;
   sentAt: string | null;
   signedAt: string | null;
-  /** 대면 서명 캔버스 PNG data URL */
+  /** 고객·대면 서명 — Storage 공개 URL (제출 시에만 data URL 전송) */
   signatureDataUrl: string | null;
   /** 고객 서명 링크용 (추측 어려운 UUID) */
   signToken: string | null;

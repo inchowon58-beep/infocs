@@ -3,10 +3,7 @@ import { getSession } from "@/lib/auth/session";
 import { canAccessPlatformAdmin } from "@/lib/auth/tenant-guard";
 import { createDemoAppData } from "@/lib/demo-app-data";
 import { getTenantById } from "@/lib/tenant/registry";
-import {
-  loadAppDataRemoteForTenant,
-  saveAppDataRemoteForTenant,
-} from "@/lib/store/remote-app-data";
+import { persistAppDataForTenant } from "@/lib/store/entity-remote";
 import { isSupabaseServerConfigured } from "@/lib/supabase/admin";
 
 export async function POST(
@@ -28,9 +25,8 @@ export async function POST(
     return NextResponse.json({ error: "업체 없음" }, { status: 404 });
   }
 
-  void (await loadAppDataRemoteForTenant(id));
   const next = createDemoAppData();
-  const saved = await saveAppDataRemoteForTenant(id, next);
+  const saved = await persistAppDataForTenant(id, next, null);
   if (!saved) {
     return NextResponse.json({ error: "저장 실패" }, { status: 500 });
   }

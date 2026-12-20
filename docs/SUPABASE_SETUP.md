@@ -13,8 +13,15 @@ SQL Editor에서 [`supabase/schema.sql`](../supabase/schema.sql) 다음 [**`sche
 
 ---
 
-ERP의 **모든 업체 데이터**(분양·호텔·계약·직원 등)는 업체별 Supabase 테이블의 **JSON 한 덩어리**로 저장됩니다.  
-브라우저 `localStorage` 는 **캐시**만 담당하고, 설정이 켜져 있으면 **Supabase가 기준**입니다.
+ERP 데이터는 **두 층**으로 저장됩니다 (Supabase 사용 시).
+
+| 구분 | 저장 위치 | 내용 |
+|------|-----------|------|
+| **업무 건** | `erp_adoptions`, `erp_hotels`, `erp_surrenders`, `erp_contract_documents`, `erp_expenses` | 건마다 **row 1개** (`tenant_id` + `payload`). 저장 시 **변경분만** 동기화 |
+| **설정·마스터** | 업체별 `app_data` (JSON) | 직원, 설정, 프로모션, 전화량, 이력 메타 등 (가벼운 필드) |
+
+브라우저 `localStorage` 는 **캐시**이고, `NEXT_PUBLIC_USE_SUPABASE_DATA=true` 이면 **Supabase가 기준**입니다.  
+기존 `app_data` 안에만 있던 분양·재고는 **첫 로드 시 자동으로 row 테이블로 이전**됩니다.
 
 ---
 
@@ -30,7 +37,9 @@ ERP의 **모든 업체 데이터**(분양·호텔·계약·직원 등)는 업체
 1. 왼쪽 **SQL Editor** → **New query**
 2. 저장소의 [`supabase/schema.sql`](../supabase/schema.sql) 내용 **전체 복사** → 붙여넣기 → **Run**
 3. 이어서 [`supabase/schema-tenants.sql`](../supabase/schema-tenants.sql) **전체 실행** (`erp_tenants`, `erp_platform_settings`)
-4. **Table Editor** 에 `app_data` 테이블이 보이면 OK
+4. [`supabase/schema-entity-rows.sql`](../supabase/schema-entity-rows.sql) **전체 실행** (`erp_adoptions` 등 — **대용량·재고 확장용, 필수 권장**)
+5. [`supabase/schema-storage-contract-assets.sql`](../supabase/schema-storage-contract-assets.sql) **전체 실행** (전자계약 **도장·서명** → Storage, JSON 용량 절감)
+6. **Table Editor** 에 `app_data` 테이블이 보이면 OK. **Storage**에 `erp-contract-assets` 버킷이 보이면 OK
 
 ### 1-3. API URL·키 복사
 

@@ -6,9 +6,13 @@ import {
   isValidSignatureDataUrl,
 } from "@/lib/contract-sign";
 import {
-  loadAppDataRemoteForTenant,
-  saveAppDataRemoteForTenant,
-} from "@/lib/store/remote-app-data";
+  contractAssetsStorageEnabled,
+  uploadContractSignature,
+} from "@/lib/contract-assets";
+import {
+  loadFullAppDataForTenant,
+  persistAppDataForTenant,
+} from "@/lib/store/entity-remote";
 import { findTenantIdBySignToken } from "@/lib/tenant/registry";
 import type { AppData, ContractDocument, ContractVendorInfo } from "@/lib/types";
 
@@ -70,7 +74,7 @@ export async function handleSignGet(
     );
   }
 
-  const data = await loadAppDataRemoteForTenant(tenantId);
+  const data = await loadFullAppDataForTenant(tenantId);
   if (!data) {
     return NextResponse.json({ error: "Failed to load" }, { status: 500 });
   }
@@ -110,7 +114,7 @@ export async function handleSignPost(
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 
-  const data = await loadAppDataRemoteForTenant(tenantId);
+  const data = await loadFullAppDataForTenant(tenantId);
   if (!data) {
     return NextResponse.json({ error: "Failed to load" }, { status: 500 });
   }
@@ -129,9 +133,18 @@ export async function handleSignPost(
   }
 
   const now = new Date().toISOString();
+  let signatureRef = signatureDataUrl;
+  if (contractAssetsStorageEnabled()) {
+    signatureRef = await uploadContractSignature(
+      tenantId,
+      doc.id,
+      signatureDataUrl,
+    );
+  }
+
   const updated: ContractDocument = {
     ...doc,
-    signatureDataUrl,
+    signatureDataUrl: signatureRef,
     status: "signed",
     signedAt: now,
   };
@@ -143,7 +156,7 @@ export async function handleSignPost(
     ),
   };
 
-  const saved = await saveAppDataRemoteForTenant(tenantId, next);
+  const saved = await persistAppDataForTenant(tenantId, next, data);
   if (!saved) {
     return NextResponse.json({ error: "저장에 실패했습니다." }, { status: 500 });
   }

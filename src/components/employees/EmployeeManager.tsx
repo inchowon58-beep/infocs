@@ -136,6 +136,9 @@ export function EmployeeManager() {
   const [payrollDetailUsername, setPayrollDetailUsername] = useState<
     string | null
   >(null);
+  const [employeeFilter, setEmployeeFilter] = useState<
+    "active" | "left" | "all"
+  >("active");
 
   const payrollDetailEmployee = useMemo(() => {
     if (!payrollDetailUsername || !data) return null;
@@ -152,7 +155,17 @@ export function EmployeeManager() {
     () => employees.filter((e) => e.isActive),
     [employees],
   );
-  const employeeListPagination = useListPagination(employees);
+  const filteredEmployees = useMemo(() => {
+    if (employeeFilter === "active") {
+      return employees.filter((e) => e.isActive);
+    }
+    if (employeeFilter === "left") {
+      return employees.filter((e) => !e.isActive);
+    }
+    return employees;
+  }, [employees, employeeFilter]);
+
+  const employeeListPagination = useListPagination(filteredEmployees);
   const payrollListPagination = useListPagination(activeEmployees);
 
   function openNew() {
@@ -168,6 +181,7 @@ export function EmployeeManager() {
       title: "",
       phone: "",
       hireDate: new Date().toISOString().slice(0, 10),
+      leftDate: null,
       baseSalary: 2_000_000,
       incentiveType: "margin_percent",
       incentiveConfig: { categories: defaultCategoryRules(policy) },
@@ -175,6 +189,81 @@ export function EmployeeManager() {
       canWrite: true,
     });
     setModal(true);
+  }
+
+  function persistEmployees(next: Employee[]) {
+    if (!data) return;
+    commit({ ...data, employees: next });
+  }
+
+  function terminateEmployee(target: Employee) {
+    if (!data) return;
+    const today = new Date().toISOString().slice(0, 10);
+    if (
+      !window.confirm(
+        `「${target.name}」 직원을 퇴사 처리할까요?\n로그인·담당 선택 목록에서 제외되며, 급여 이력 조회는 유지됩니다.`,
+      )
+    ) {
+      return;
+    }
+    const next = data.employees.map((e) =>
+      e.id === target.id
+        ? { ...e, isActive: false, leftDate: e.leftDate ?? today }
+        : e,
+    );
+    persistEmployees(next);
+    if (form?.id === target.id) {
+      setForm({
+        ...target,
+        isActive: false,
+        leftDate: target.leftDate ?? today,
+      });
+    }
+  }
+
+  function rehireEmployee(target: Employee) {
+    if (!data) return;
+    if (
+      !window.confirm(
+        `「${target.name}」 직원을 재직(복직) 처리할까요?`,
+      )
+    ) {
+      return;
+    }
+    const next = data.employees.map((e) =>
+      e.id === target.id ? { ...e, isActive: true, leftDate: null } : e,
+    );
+    persistEmployees(next);
+    if (form?.id === target.id) {
+      setForm({ ...target, isActive: true, leftDate: null });
+    }
+  }
+
+  function deleteEmployee(target: Employee) {
+    if (!data) return;
+    if (
+      !window.confirm(
+        `「${target.name}」(${target.username}) 을(를) 완전히 삭제합니다.\n되돌릴 수 없습니다. 계속할까요?`,
+      )
+    ) {
+      return;
+    }
+    const fallbackOwner =
+      data.employees.find((e) => e.isActive && e.id !== target.id)?.username ??
+      "";
+    commit({
+      ...data,
+      employees: data.employees.filter((e) => e.id !== target.id),
+      salesPhones: data.salesPhones.map((p) =>
+        p.ownerUsername === target.username
+          ? { ...p, ownerUsername: fallbackOwner }
+          : p,
+      ),
+    });
+    if (form?.id === target.id) {
+      setModal(false);
+      setForm(null);
+    }
   }
 
   function saveEmployee() {
@@ -185,6 +274,7 @@ export function EmployeeManager() {
       ...form,
       id: form.username || form.id,
       canWrite: form.role === "manager" ? true : form.canWrite,
+      leftDate: form.isActive ? null : form.leftDate,
     };
     if (idx >= 0) list[idx] = normalized;
     else list.push(normalized);
@@ -322,11 +412,27 @@ export function EmployeeManager() {
       </Card>
 
       <Card className="overflow-hidden">
-        <CardHeader title="직원 목록" />
+        <CardHeader
+          title="직원 목록"
+          action={
+            <Select
+              className="w-36 text-sm"
+              value={employeeFilter}
+              onChange={(e) =>
+                setEmployeeFilter(e.target.value as typeof employeeFilter)
+              }
+            >
+              <option value="active">재직 중</option>
+              <option value="left">퇴사자</option>
+              <option value="all">전체</option>
+            </Select>
+          }
+        />
         <div className="overflow-x-auto">
           <table className="data-table min-w-full">
             <thead>
               <tr>
+                <th>상태</th>
                 <th>아이디</th>
                 <th>이름</th>
                 <th>역할</th>
@@ -335,12 +441,27 @@ export function EmployeeManager() {
                 <th>기본급</th>
                 <th>인센티브</th>
                 <th>입사일</th>
+                <th>퇴사일</th>
                 <th></th>
               </tr>
             </thead>
             <tbody>
               {employeeListPagination.pagedItems.map((e) => (
-                <tr key={e.id}>
+                <tr
+                  key={e.id}
+                  className={e.isActive ? undefined : "bg-slate-50/80"}
+                >
+                  <td>
+                    <span
+                      className={
+                        e.isActive
+                          ? "text-xs font-medium text-emerald-700"
+                          : "text-xs font-medium text-slate-500"
+                      }
+                    >
+                      {e.isActive ? "재직" : "퇴사"}
+                    </span>
+                  </td>
                   <td>{e.username}</td>
                   <td>{e.name}</td>
                   <td>{e.role === "manager" ? "매니저" : "직원"}</td>
@@ -355,8 +476,49 @@ export function EmployeeManager() {
                   <td>{formatCurrency(e.baseSalary)}</td>
                   <td className="text-xs text-slate-600">카테고리별</td>
                   <td>{e.hireDate}</td>
-                  <td>
-                    <Button size="sm" variant="secondary" type="button" onClick={() => { setForm({ ...e }); setModal(true); }}>수정</Button>
+                  <td>{e.leftDate ?? "—"}</td>
+                  <td className="whitespace-nowrap">
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      type="button"
+                      onClick={() => {
+                        setForm({ ...e });
+                        setModal(true);
+                      }}
+                    >
+                      수정
+                    </Button>
+                    {e.isActive ? (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        type="button"
+                        className="ml-1 text-amber-800"
+                        onClick={() => terminateEmployee(e)}
+                      >
+                        퇴사
+                      </Button>
+                    ) : (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        type="button"
+                        className="ml-1 text-emerald-800"
+                        onClick={() => rehireEmployee(e)}
+                      >
+                        복직
+                      </Button>
+                    )}
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      type="button"
+                      className="ml-1 text-red-600"
+                      onClick={() => deleteEmployee(e)}
+                    >
+                      삭제
+                    </Button>
                   </td>
                 </tr>
               ))}
@@ -522,6 +684,39 @@ export function EmployeeManager() {
               <div><Label>직급</Label><Input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></div>
               <div><Label>연락처</Label><Input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></div>
               <div><Label>입사일</Label><Input type="date" value={form.hireDate} onChange={(e) => setForm({ ...form, hireDate: e.target.value })} /></div>
+              <div>
+                <Label>재직 상태</Label>
+                <Select
+                  value={form.isActive ? "active" : "left"}
+                  onChange={(e) => {
+                    const active = e.target.value === "active";
+                    const today = new Date().toISOString().slice(0, 10);
+                    setForm({
+                      ...form,
+                      isActive: active,
+                      leftDate: active ? null : form.leftDate ?? today,
+                    });
+                  }}
+                >
+                  <option value="active">재직</option>
+                  <option value="left">퇴사</option>
+                </Select>
+              </div>
+              {!form.isActive ? (
+                <div>
+                  <Label>퇴사일</Label>
+                  <Input
+                    type="date"
+                    value={form.leftDate ?? ""}
+                    onChange={(e) =>
+                      setForm({
+                        ...form,
+                        leftDate: e.target.value || null,
+                      })
+                    }
+                  />
+                </div>
+              ) : null}
               <div><Label>월 기본급</Label><Input type="number" value={form.baseSalary} onChange={(e) => setForm({ ...form, baseSalary: Number(e.target.value) })} /></div>
               <EmployeeCategoryIncentiveFields
                 form={form}
@@ -531,9 +726,38 @@ export function EmployeeManager() {
                 onChange={setForm}
               />
             </div>
-            <div className="mt-4 flex justify-end gap-2">
-              <Button variant="secondary" type="button" onClick={() => setModal(false)}>취소</Button>
-              <Button type="button" onClick={saveEmployee}>저장</Button>
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap gap-2">
+                {form.isActive ? (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={() => terminateEmployee(form)}
+                  >
+                    퇴사 처리
+                  </Button>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={() => rehireEmployee(form)}
+                  >
+                    복직 처리
+                  </Button>
+                )}
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="text-red-600"
+                  onClick={() => deleteEmployee(form)}
+                >
+                  직원 삭제
+                </Button>
+              </div>
+              <div className="flex gap-2">
+                <Button variant="secondary" type="button" onClick={() => setModal(false)}>취소</Button>
+                <Button type="button" onClick={saveEmployee}>저장</Button>
+              </div>
             </div>
           </>
         ) : null}
