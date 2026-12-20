@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth/session";
 import { canAccessPlatformAdmin } from "@/lib/auth/tenant-guard";
+import { normalizeTenantModules } from "@/lib/tenant/modules";
 import { createTenant, listActiveTenants } from "@/lib/tenant/registry";
 import { sanitizeTenantId } from "@/lib/tenant/table-name";
 
@@ -19,6 +20,7 @@ export async function GET() {
       masterUsername: t.masterUsername,
       active: t.active,
       createdAt: t.createdAt,
+      enabledModules: t.enabledModules,
     })),
   });
 }
@@ -34,6 +36,7 @@ export async function POST(request: Request) {
     name?: string;
     masterUsername?: string;
     masterPassword?: string;
+    enabledModules?: unknown;
   };
 
   const id = sanitizeTenantId(body.id ?? "");
@@ -57,11 +60,25 @@ export async function POST(request: Request) {
     );
   }
 
+  const enabledModules = normalizeTenantModules(body.enabledModules);
+  if (
+    !enabledModules.dogAdoption &&
+    !enabledModules.catAdoption &&
+    !enabledModules.hotel &&
+    !enabledModules.surrender
+  ) {
+    return NextResponse.json(
+      { error: "최소 한 가지 사용 메뉴를 선택해 주세요." },
+      { status: 400 },
+    );
+  }
+
   const result = await createTenant({
     id,
     name,
     masterUsername,
     masterPassword,
+    enabledModules,
   });
 
   if ("error" in result) {
@@ -74,6 +91,7 @@ export async function POST(request: Request) {
       name: result.tenant.name,
       dataTable: result.tenant.dataTable,
       masterUsername: result.tenant.masterUsername,
+      enabledModules: result.tenant.enabledModules,
     },
   });
 }

@@ -12,7 +12,15 @@ export function resolveSessionUser(
   );
   if (!emp) return session;
   const role: UserRole = emp.role === "manager" ? "manager" : "employee";
-  return { username: session.username, name: emp.name, role };
+  return {
+    username: session.username,
+    name: emp.name,
+    role,
+    tenantId: session.tenantId,
+    tenantName: session.tenantName,
+    isPlatformMaster: session.isPlatformMaster,
+    tenantModules: session.tenantModules,
+  };
 }
 
 export function findStaff(

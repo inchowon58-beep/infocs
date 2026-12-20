@@ -4,6 +4,8 @@ import Link from "next/link";
 import { Cat, Dog, Warehouse } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { useAppData } from "@/hooks/useAppData";
+import { useSession } from "@/components/layout/AppShell";
+import { modulesForSession } from "@/lib/tenant/modules";
 
 const categories = [
   {
@@ -23,7 +25,13 @@ const categories = [
 ] as const;
 
 export function InventoryHub() {
+  const user = useSession();
+  const modules = modulesForSession(user?.tenantModules);
   const { data, ready } = useAppData();
+
+  const visibleCategories = categories.filter((c) =>
+    c.href.includes("/dog") ? modules.dogAdoption : modules.catAdoption,
+  );
 
   const counts = {
     dog:
@@ -71,8 +79,13 @@ export function InventoryHub() {
         </Card>
       </Link>
 
+      {visibleCategories.length === 0 ? (
+        <p className="text-sm text-slate-600">
+          이 업체에서는 강아지·고양이 분양 메뉴가 꺼져 있어 재고 목록이 없습니다.
+        </p>
+      ) : (
       <div className="grid gap-4 sm:grid-cols-2">
-        {categories.map((c) => {
+        {visibleCategories.map((c) => {
           const Icon = c.icon;
           const n = countFor(c.href);
           return (
@@ -98,6 +111,7 @@ export function InventoryHub() {
           );
         })}
       </div>
+      )}
     </div>
   );
 }

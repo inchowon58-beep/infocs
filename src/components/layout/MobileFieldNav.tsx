@@ -3,10 +3,15 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { clsx } from "clsx";
-import { fieldMobileNav, pathnameMatches } from "@/lib/nav-config";
+import { fieldNavFor, pathnameMatches } from "@/lib/nav-config";
+import { useSession } from "@/components/layout/AppShell";
 
 export function MobileFieldNav() {
   const pathname = usePathname();
+  const user = useSession();
+  const items = user ? fieldNavFor(user) : [];
+
+  if (items.length === 0) return null;
 
   return (
     <nav
@@ -14,7 +19,7 @@ export function MobileFieldNav() {
       aria-label="현장 메뉴"
     >
       <ul className="flex h-16 items-stretch justify-around px-1">
-        {fieldMobileNav.map((item) => {
+        {items.map((item) => {
           const active = pathnameMatches(pathname, item.href);
           const Icon = item.icon;
           return (

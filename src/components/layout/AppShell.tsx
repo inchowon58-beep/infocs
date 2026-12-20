@@ -8,6 +8,10 @@ import { MobileMenuDrawer } from "@/components/layout/MobileMenuDrawer";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { titleForPath } from "@/lib/nav-config";
 import {
+  isPathAllowedForModules,
+  modulesForSession,
+} from "@/lib/tenant/modules";
+import {
   APP_DATA_SYNC_EVENT,
   getAppDataSyncMeta,
   isRemoteAppDataEnabled,
@@ -77,6 +81,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     setAuditActor(user);
   }, [user]);
+
+  useEffect(() => {
+    if (!user?.tenantId || !checked) return;
+    const modules = modulesForSession(user.tenantModules);
+    if (!isPathAllowedForModules(pathname, modules)) {
+      router.replace("/dashboard");
+    }
+  }, [user, pathname, checked, router]);
 
   useEffect(() => {
     const onSync = (e: Event) => {

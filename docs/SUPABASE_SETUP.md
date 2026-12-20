@@ -38,6 +38,7 @@ ERP 데이터는 **두 층**으로 저장됩니다 (Supabase 사용 시).
 2. 저장소의 [`supabase/schema.sql`](../supabase/schema.sql) 내용 **전체 복사** → 붙여넣기 → **Run**
 3. 이어서 [`supabase/schema-tenants.sql`](../supabase/schema-tenants.sql) **전체 실행** (`erp_tenants`, `erp_platform_settings`)
 4. [`supabase/schema-entity-rows.sql`](../supabase/schema-entity-rows.sql) **전체 실행** (`erp_adoptions` 등 — **대용량·재고 확장용, 필수 권장**)
+5. (업체별 메뉴 on/off) [`supabase/schema-tenant-modules.sql`](../supabase/schema-tenant-modules.sql) **실행** — `erp_tenants.enabled_modules`
 5. [`supabase/schema-storage-contract-assets.sql`](../supabase/schema-storage-contract-assets.sql) **전체 실행** (전자계약 **도장·서명** → Storage, JSON 용량 절감)
 6. [`supabase/schema-inter-tenant-transfers.sql`](../supabase/schema-inter-tenant-transfers.sql) **전체 실행** (**업체 간 이관** · 이관 매출 정산)
 7. **Table Editor** 에 `app_data` 테이블이 보이면 OK. **Storage**에 `erp-contract-assets` 버킷이 보이면 OK

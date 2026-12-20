@@ -32,6 +32,12 @@ create table if not exists public.erp_tenants (
   master_username text not null,
   master_password text not null,
   active boolean not null default true,
+  enabled_modules jsonb not null default '{
+    "dogAdoption": true,
+    "catAdoption": true,
+    "hotel": true,
+    "surrender": true
+  }'::jsonb,
   created_at timestamptz not null default now()
 );
 

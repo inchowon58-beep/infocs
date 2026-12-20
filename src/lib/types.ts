@@ -1,3 +1,5 @@
+import type { TenantModules } from "@/lib/tenant/modules";
+
 export type UserRole = "master" | "manager" | "employee";
 
 /** 직원 계정 역할 (마스터는 로그인 계정만 해당) */
@@ -311,6 +313,8 @@ export interface SessionUser {
   tenantName?: string;
   /** 전체 업체를 관리하는 INFOCS 플랫폼 계정 */
   isPlatformMaster?: boolean;
+  /** 선택된 업체에서 켜진 운영 메뉴 (없으면 전체 허용) */
+  tenantModules?: TenantModules;
 }
 
 export interface AuditChangeLine {

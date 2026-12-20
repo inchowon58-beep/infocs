@@ -15,6 +15,10 @@ import {
   Users,
   Wallet,
 } from "lucide-react";
+import {
+  filterNavByModules,
+  modulesForSession,
+} from "@/lib/tenant/modules";
 import type { SessionUser } from "@/lib/types";
 
 export type NavItem = {
@@ -72,9 +76,22 @@ export const fieldMobileNav: NavItem[] = [
 ];
 
 export function navFor(user: SessionUser): NavItem[] {
-  if (user.role === "master") return masterNav;
-  if (user.role === "manager") return managerNav;
-  return employeeNav;
+  const base =
+    user.role === "master"
+      ? masterNav
+      : user.role === "manager"
+        ? managerNav
+        : employeeNav;
+  if (!user.tenantId) return base;
+  return filterNavByModules(base, modulesForSession(user.tenantModules));
+}
+
+export function fieldNavFor(user: SessionUser): NavItem[] {
+  if (!user.tenantId) return fieldMobileNav;
+  return filterNavByModules(
+    fieldMobileNav,
+    modulesForSession(user.tenantModules),
+  );
 }
 
 export function pathnameMatches(pathname: string, href: string): boolean {

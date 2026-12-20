@@ -1,9 +1,11 @@
 import { validateCredentials } from "@/lib/auth/credentials";
 import {
   getPlatformSettings,
+  LEGACY_TENANT,
   listActiveTenants,
 } from "@/lib/tenant/registry";
 import { DEFAULT_TENANT_DISPLAY_NAME } from "@/lib/tenant/display-name";
+import { modulesForSession } from "@/lib/tenant/modules";
 import type { ErpTenant } from "@/lib/tenant/types";
 import { isSupabaseServerConfigured } from "@/lib/supabase/admin";
 import {
@@ -21,6 +23,7 @@ function tenantMasterUser(tenant: ErpTenant): SessionUser {
     tenantId: tenant.id,
     tenantName: tenant.name,
     isPlatformMaster: false,
+    tenantModules: modulesForSession(tenant.enabledModules),
   };
 }
 
@@ -52,6 +55,7 @@ async function employeeInTenant(
     tenantId: tenant.id,
     tenantName: tenant.name,
     isPlatformMaster: false,
+    tenantModules: modulesForSession(tenant.enabledModules),
   };
 }
 
@@ -87,13 +91,9 @@ export async function resolveLogin(
         isPlatformMaster: false,
       },
       tenant: {
-        id: "default",
-        name: DEFAULT_TENANT_DISPLAY_NAME,
-        dataTable: "app_data",
+        ...LEGACY_TENANT,
         masterUsername: trimmed,
         masterPassword: password,
-        active: true,
-        createdAt: new Date(0).toISOString(),
       },
     };
   }
@@ -142,6 +142,7 @@ export function sessionWithTenant(
     ...base,
     tenantId: tenant.id,
     tenantName: tenant.name,
+    tenantModules: modulesForSession(tenant.enabledModules),
     role: base.isPlatformMaster ? "master" : base.role,
     name: base.isPlatformMaster
       ? `INFOCS · ${tenant.name}`

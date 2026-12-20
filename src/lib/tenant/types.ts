@@ -1,3 +1,5 @@
+import type { TenantModules } from "@/lib/tenant/modules";
+
 export interface ErpTenant {
   id: string;
   name: string;
@@ -5,6 +7,7 @@ export interface ErpTenant {
   masterUsername: string;
   masterPassword: string;
   active: boolean;
+  enabledModules: TenantModules;
   createdAt: string;
 }
 

@@ -6,6 +6,12 @@ import Link from "next/link";
 import { Button } from "@/components/ui/Button";
 import { Input, Label } from "@/components/ui/Input";
 import { sanitizeTenantId, tenantDataTableForId } from "@/lib/tenant/table-name";
+import {
+  DEFAULT_TENANT_MODULES,
+  TenantModulesFieldset,
+  modulesSummaryLabel,
+} from "@/components/platform/TenantModulesFieldset";
+import type { TenantModules } from "@/lib/tenant/modules";
 
 type TenantRow = {
   id: string;
@@ -14,6 +20,7 @@ type TenantRow = {
   masterUsername: string;
   active: boolean;
   createdAt: string;
+  enabledModules: TenantModules;
 };
 
 export default function PlatformAdminPage() {
@@ -26,8 +33,14 @@ export default function PlatformAdminPage() {
     name: "",
     masterUsername: "",
     masterPassword: "",
+    enabledModules: { ...DEFAULT_TENANT_MODULES } as TenantModules,
   });
   const [saving, setSaving] = useState(false);
+  const [editingModulesId, setEditingModulesId] = useState<string | null>(null);
+  const [modulesDraft, setModulesDraft] = useState<TenantModules>({
+    ...DEFAULT_TENANT_MODULES,
+  });
+  const [modulesSaving, setModulesSaving] = useState(false);
 
   async function resetTenantDemo(tenantId: string, name: string) {
     if (
@@ -87,6 +100,7 @@ export default function PlatformAdminPage() {
           name: form.name,
           masterUsername: form.masterUsername,
           masterPassword: form.masterPassword,
+          enabledModules: form.enabledModules,
         }),
       });
       const json = (await res.json()) as { error?: string };
@@ -95,11 +109,47 @@ export default function PlatformAdminPage() {
         return;
       }
       setMessage("업체가 추가되었습니다. Supabase에 전용 테이블이 생성되었습니다.");
-      setForm({ id: "", name: "", masterUsername: "", masterPassword: "" });
+      setForm({
+        id: "",
+        name: "",
+        masterUsername: "",
+        masterPassword: "",
+        enabledModules: { ...DEFAULT_TENANT_MODULES },
+      });
       await loadTenants();
     } finally {
       setSaving(false);
     }
+  }
+
+  async function saveTenantModules(tenantId: string) {
+    setModulesSaving(true);
+    setMessage("");
+    try {
+      const res = await fetch(
+        `/api/platform/tenants/${encodeURIComponent(tenantId)}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ enabledModules: modulesDraft }),
+        },
+      );
+      const json = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setMessage(json.error ?? "사용 메뉴 저장 실패");
+        return;
+      }
+      setMessage("사용 메뉴를 저장했습니다. 해당 업체 ERP는 새로고침하면 반영됩니다.");
+      setEditingModulesId(null);
+      await loadTenants();
+    } finally {
+      setModulesSaving(false);
+    }
+  }
+
+  function startEditModules(t: TenantRow) {
+    setEditingModulesId(t.id);
+    setModulesDraft({ ...t.enabledModules });
   }
 
   return (
@@ -163,6 +213,7 @@ export default function PlatformAdminPage() {
                     <th className="py-2 pr-4">ID</th>
                     <th className="py-2 pr-4">DB 테이블</th>
                     <th className="py-2 pr-4">업체 마스터 ID</th>
+                    <th className="py-2 pr-4">사용 메뉴</th>
                     <th className="py-2 pr-4">샘플 초기화</th>
                   </tr>
                 </thead>
@@ -175,6 +226,49 @@ export default function PlatformAdminPage() {
                         {t.dataTable}
                       </td>
                       <td className="py-3 pr-4">{t.masterUsername}</td>
+                      <td className="py-3 pr-4 max-w-xs">
+                        {editingModulesId === t.id ? (
+                          <div className="space-y-2">
+                            <TenantModulesFieldset
+                              value={modulesDraft}
+                              onChange={setModulesDraft}
+                              disabled={modulesSaving}
+                            />
+                            <div className="flex gap-2">
+                              <Button
+                                type="button"
+                                size="sm"
+                                disabled={modulesSaving}
+                                onClick={() => void saveTenantModules(t.id)}
+                              >
+                                저장
+                              </Button>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="secondary"
+                                onClick={() => setEditingModulesId(null)}
+                              >
+                                취소
+                              </Button>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="space-y-1">
+                            <p className="text-xs text-slate-600">
+                              {modulesSummaryLabel(t.enabledModules)}
+                            </p>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="secondary"
+                              onClick={() => startEditModules(t)}
+                            >
+                              메뉴 설정
+                            </Button>
+                          </div>
+                        )}
+                      </td>
                       <td className="py-3 pr-4">
                         <Button
                           type="button"
@@ -249,6 +343,14 @@ export default function PlatformAdminPage() {
                   setForm({ ...form, masterPassword: e.target.value })
                 }
                 required
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <TenantModulesFieldset
+                value={form.enabledModules}
+                onChange={(enabledModules) =>
+                  setForm({ ...form, enabledModules })
+                }
               />
             </div>
             <div className="sm:col-span-2">

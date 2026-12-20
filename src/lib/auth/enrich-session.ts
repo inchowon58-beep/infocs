@@ -1,5 +1,10 @@
 import { normalizeTenantDisplayName } from "@/lib/tenant/display-name";
-import { getPlatformSettings, listActiveTenants } from "@/lib/tenant/registry";
+import { modulesForSession } from "@/lib/tenant/modules";
+import {
+  getPlatformSettings,
+  getTenantById,
+  listActiveTenants,
+} from "@/lib/tenant/registry";
 import type { SessionUser } from "@/lib/types";
 
 /** 멀티업체 도입 전 JWT( tenantId·isPlatformMaster 없음 ) 보정 */
@@ -23,6 +28,9 @@ async function enrichSessionInner(user: SessionUser): Promise<SessionUser> {
     (user.role === "master" && user.username === platform.masterUsername);
 
   if (isPlatformAccount) {
+    const tenant = user.tenantId
+      ? await getTenantById(user.tenantId)
+      : null;
     return {
       ...user,
       isPlatformMaster: true,
@@ -31,17 +39,22 @@ async function enrichSessionInner(user: SessionUser): Promise<SessionUser> {
       tenantName: user.tenantId
         ? normalizeTenantDisplayName(user.tenantId, user.tenantName ?? "")
         : user.tenantName,
+      tenantModules: tenant
+        ? modulesForSession(tenant.enabledModules)
+        : user.tenantModules,
     };
   }
 
   if (user.tenantId) {
+    const tenant = await getTenantById(user.tenantId);
     return {
       ...user,
       isPlatformMaster: false,
       tenantName: normalizeTenantDisplayName(
         user.tenantId,
-        user.tenantName ?? "",
+        user.tenantName ?? tenant?.name ?? "",
       ),
+      tenantModules: modulesForSession(tenant?.enabledModules),
     };
   }
 
@@ -56,6 +69,7 @@ async function enrichSessionInner(user: SessionUser): Promise<SessionUser> {
     tenantId: fallback.id,
     tenantName: fallback.name,
     isPlatformMaster: false,
+    tenantModules: modulesForSession(fallback.enabledModules),
   };
 }
 

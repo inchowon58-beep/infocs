@@ -8,6 +8,11 @@ import {
 } from "@/lib/tenant/display-name";
 import { tenantDataTableForId } from "@/lib/tenant/table-name";
 import {
+  DEFAULT_TENANT_MODULES,
+  normalizeTenantModules,
+  type TenantModules,
+} from "@/lib/tenant/modules";
+import {
   loadAppDataRemoteForTable,
   saveAppDataRemoteForTable,
 } from "@/lib/store/remote-app-data";
@@ -19,6 +24,7 @@ export const LEGACY_TENANT: ErpTenant = {
   masterUsername: MASTER_USERNAME,
   masterPassword: MASTER_PASSWORD,
   active: true,
+  enabledModules: { ...DEFAULT_TENANT_MODULES },
   createdAt: new Date(0).toISOString(),
 };
 
@@ -29,6 +35,7 @@ type TenantRow = {
   master_username: string;
   master_password: string;
   active: boolean;
+  enabled_modules?: unknown;
   created_at: string;
 };
 
@@ -40,6 +47,7 @@ function mapTenant(row: TenantRow): ErpTenant {
     masterUsername: row.master_username,
     masterPassword: row.master_password,
     active: row.active,
+    enabledModules: normalizeTenantModules(row.enabled_modules),
     createdAt: row.created_at,
   };
 }
@@ -112,11 +120,40 @@ export async function getTenantById(id: string): Promise<ErpTenant | null> {
   return mapTenant(data as TenantRow);
 }
 
+export async function updateTenantModules(
+  id: string,
+  enabledModules: TenantModules,
+): Promise<{ tenant: ErpTenant } | { error: string }> {
+  const sb = getSupabaseAdmin();
+  if (!sb) return { error: "Supabase가 설정되지 않았습니다." };
+
+  const normalized = normalizeTenantModules(enabledModules);
+  const { data, error } = await sb
+    .from("erp_tenants")
+    .update({ enabled_modules: normalized })
+    .eq("id", id)
+    .select("*")
+    .maybeSingle();
+
+  if (error) {
+    if (error.message.includes("enabled_modules")) {
+      return {
+        error:
+          "enabled_modules 컬럼이 없습니다. supabase/schema-tenant-modules.sql 을 실행해 주세요.",
+      };
+    }
+    return { error: error.message };
+  }
+  if (!data) return { error: "업체를 찾을 수 없습니다." };
+  return { tenant: mapTenant(data as TenantRow) };
+}
+
 export async function createTenant(input: {
   id: string;
   name: string;
   masterUsername: string;
   masterPassword: string;
+  enabledModules?: TenantModules;
 }): Promise<{ tenant: ErpTenant } | { error: string }> {
   const sb = getSupabaseAdmin();
   if (!sb) {
@@ -144,6 +181,10 @@ export async function createTenant(input: {
     return { error: "업체 초기 데이터 저장에 실패했습니다." };
   }
 
+  const enabledModules = normalizeTenantModules(
+    input.enabledModules ?? DEFAULT_TENANT_MODULES,
+  );
+
   const row = {
     id: input.id,
     name: input.name.trim(),
@@ -151,6 +192,7 @@ export async function createTenant(input: {
     master_username: input.masterUsername.trim(),
     master_password: input.masterPassword,
     active: true,
+    enabled_modules: enabledModules,
   };
 
   const { error: insertError } = await sb.from("erp_tenants").insert(row);
@@ -166,6 +208,7 @@ export async function createTenant(input: {
       masterUsername: row.master_username,
       masterPassword: row.master_password,
       active: true,
+      enabledModules,
       createdAt: new Date().toISOString(),
     },
   };
