@@ -5,6 +5,10 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Input, Label, Select } from "@/components/ui/Input";
 import { formatCurrency } from "@/lib/format";
+import {
+  previewReceiverTotalCost,
+  receiverRevenueFromSender,
+} from "@/lib/inter-tenant-transfer/settlement-rules";
 import type { InterTenantTransfer, InterTenantTransferKind } from "@/lib/types";
 
 type TenantOption = { id: string; name: string };
@@ -45,9 +49,7 @@ export function InterTenantTransferManager({
   const [toTenantId, setToTenantId] = useState("");
   const [sourceRecordId, setSourceRecordId] = useState("");
   const [receiverManagementNo, setReceiverManagementNo] = useState("");
-  const [receiverCostAmount, setReceiverCostAmount] = useState(0);
   const [senderRevenue, setSenderRevenue] = useState(0);
-  const [receiverRevenue, setReceiverRevenue] = useState(0);
   const [notes, setNotes] = useState("");
   const [executeImmediately, setExecuteImmediately] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -106,6 +108,16 @@ export function InterTenantTransferManager({
   }, [currentTenantId, fromTenantId]);
 
   const selectedCandidate = candidates.find((c) => c.id === sourceRecordId);
+  const previewReceiverTotal =
+    kind === "adoption" && selectedCandidate?.totalCost != null
+      ? previewReceiverTotalCost(
+          kind,
+          selectedCandidate.totalCost,
+          senderRevenue,
+        )
+      : null;
+  const previewReceiverRev =
+    kind === "surrender" ? receiverRevenueFromSender(kind, senderRevenue) : null;
 
   async function submitRequest() {
     setSaving(true);
@@ -121,10 +133,7 @@ export function InterTenantTransferManager({
           sourceRecordId,
           receiverManagementNo:
             kind === "adoption" ? receiverManagementNo : undefined,
-          receiverCostAmount:
-            kind === "adoption" ? receiverCostAmount : undefined,
           senderRevenue,
-          receiverRevenue,
           notes,
           executeImmediately: platformMode && executeImmediately,
         }),
@@ -200,9 +209,10 @@ export function InterTenantTransferManager({
       <div>
         <h1 className="page-heading">업체 간 이관</h1>
         <p className="mt-1 text-sm text-slate-600">
-          미분양 재고·파양만 이관합니다. 받는 업체는{" "}
-          <strong>새 관리번호</strong>로 입고되며, 양쪽{" "}
-          <strong>이관 매출(±)</strong>이 세무·대시보드에 반영됩니다.
+          <strong>보내는 업체 이관 정산(±)</strong>만 입력합니다. 재고는 받는 쪽{" "}
+          <strong>매입 총원가 = 이관 전 총원가 + 정산액</strong>으로 자동
+          입고되고, 파양은 받는 쪽 매출이{" "}
+          <strong>정산액의 반대 부호</strong>로 잡힙니다.
         </p>
       </div>
 
@@ -262,13 +272,7 @@ export function InterTenantTransferManager({
             <Label>이관 대상</Label>
             <Select
               value={sourceRecordId}
-              onChange={(e) => {
-                setSourceRecordId(e.target.value);
-                const c = candidates.find((x) => x.id === e.target.value);
-                if (c?.totalCost != null) {
-                  setReceiverCostAmount(c.totalCost);
-                }
-              }}
+              onChange={(e) => setSourceRecordId(e.target.value)}
             >
               <option value="">선택</option>
               {candidates.map((c) => (
@@ -282,51 +286,43 @@ export function InterTenantTransferManager({
             </Select>
           </div>
           {kind === "adoption" ? (
-            <>
-              <div>
-                <Label>받는 업체 새 관리번호</Label>
-                <Input
-                  value={receiverManagementNo}
-                  onChange={(e) => setReceiverManagementNo(e.target.value)}
-                  placeholder="받는 업체에서 부여할 번호"
-                />
-              </div>
-              <div>
-                <Label>받는 업체 입고금액(원가 기준)</Label>
-                <Input
-                  type="number"
-                  value={receiverCostAmount}
-                  onChange={(e) =>
-                    setReceiverCostAmount(Number(e.target.value))
-                  }
-                />
-                {selectedCandidate?.totalCost != null ? (
-                  <p className="mt-1 text-xs text-slate-500">
-                    이관 전 총원가 참고:{" "}
-                    {formatCurrency(selectedCandidate.totalCost)}
-                  </p>
-                ) : null}
-              </div>
-            </>
+            <div>
+              <Label>받는 업체 새 관리번호</Label>
+              <Input
+                value={receiverManagementNo}
+                onChange={(e) => setReceiverManagementNo(e.target.value)}
+                placeholder="받는 업체에서 부여할 번호"
+              />
+            </div>
           ) : null}
-          <div>
-            <Label>보내는 업체 이관 매출 (±)</Label>
+          <div className={kind === "adoption" ? "" : "sm:col-span-2"}>
+            <Label>보내는 업체 이관 정산 (±)</Label>
             <Input
               type="number"
               value={senderRevenue}
               onChange={(e) => setSenderRevenue(Number(e.target.value))}
             />
             <p className="mt-1 text-xs text-slate-500">
-              손실·할인 시 마이너스 입력
+              보내는 쪽 <strong>총매출(이관 조정)</strong>에 그대로 반영됩니다.
             </p>
-          </div>
-          <div>
-            <Label>받는 업체 이관 매출 (±)</Label>
-            <Input
-              type="number"
-              value={receiverRevenue}
-              onChange={(e) => setReceiverRevenue(Number(e.target.value))}
-            />
+            {selectedCandidate?.totalCost != null ? (
+              <p className="mt-1 text-xs text-slate-600">
+                이관 전 총원가: {formatCurrency(selectedCandidate.totalCost)}
+                {previewReceiverTotal != null ? (
+                  <>
+                    {" "}
+                    → 받는 쪽 예상 매입 총원가:{" "}
+                    <strong>{formatCurrency(previewReceiverTotal)}</strong>
+                  </>
+                ) : null}
+              </p>
+            ) : null}
+            {previewReceiverRev != null ? (
+              <p className="mt-1 text-xs text-slate-600">
+                받는 쪽 파양 이관 매출(자동):{" "}
+                <strong>{formatCurrency(previewReceiverRev)}</strong>
+              </p>
+            ) : null}
           </div>
           <div className="sm:col-span-2">
             <Label>메모</Label>
@@ -370,8 +366,8 @@ export function InterTenantTransferManager({
                 <th>구분</th>
                 <th>보내는 쪽</th>
                 <th>받는 쪽</th>
-                <th>보내는 매출</th>
-                <th>받는 매출</th>
+                <th>보내는 정산</th>
+                <th>받는 쪽(자동)</th>
                 <th>승인</th>
                 <th></th>
               </tr>
@@ -391,7 +387,18 @@ export function InterTenantTransferManager({
                     <td>{t.fromTenantName ?? t.fromTenantId}</td>
                     <td>{t.toTenantName ?? t.toTenantId}</td>
                     <td>{formatCurrency(t.senderRevenue)}</td>
-                    <td>{formatCurrency(t.receiverRevenue)}</td>
+                    <td className="text-xs">
+                      {t.kind === "adoption"
+                        ? t.originalTotalCost != null
+                          ? `총원가 ${formatCurrency(
+                              Math.max(
+                                0,
+                                t.originalTotalCost + t.senderRevenue,
+                              ),
+                            )}`
+                          : "—"
+                        : formatCurrency(t.receiverRevenue)}
+                    </td>
                     <td className="text-xs">
                       보냄: {t.fromApprovedAt ? "✓" : "—"} / 받음:{" "}
                       {t.toApprovedAt ? "✓" : "—"}

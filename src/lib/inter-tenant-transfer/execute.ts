@@ -8,7 +8,12 @@ import {
   normalizeSurrender,
 } from "@/lib/store/normalize-records";
 import { getTenantById } from "@/lib/tenant/registry";
-import { petTotalAcquisitionCostForRecord } from "@/lib/pet-stock-cost";
+import {
+  originalTotalCostForAdoption,
+  receiverCostAmountForAdoptionTransfer,
+  receiverRevenueFromSender,
+  receiverTotalAcquisitionTarget,
+} from "@/lib/inter-tenant-transfer/settlement-rules";
 import { insertTransferSettlements } from "@/lib/inter-tenant-transfer/settlements";
 import { markTransferExecuted } from "@/lib/inter-tenant-transfer/transfer-store";
 import type {
@@ -85,17 +90,26 @@ function buildTransferNote(
   if (originalTotal != null) {
     lines.push(`이관 전 총원가: ${originalTotal.toLocaleString("ko-KR")}원`);
   }
-  if (transfer.receiverCostAmount > 0) {
+  if (originalTotal != null) {
+    const targetTotal = receiverTotalAcquisitionTarget(
+      originalTotal,
+      transfer.senderRevenue,
+    );
     lines.push(
-      `입고 반영 입고금액(원가기준): ${transfer.receiverCostAmount.toLocaleString("ko-KR")}원`,
+      `받는 쪽 매입 총원가(자동): ${targetTotal.toLocaleString("ko-KR")}원 (이관 전 총원가 + 보내는 정산)`,
+    );
+    lines.push(
+      `입고금액 역산: ${transfer.receiverCostAmount.toLocaleString("ko-KR")}원`,
     );
   }
   lines.push(
     `보내는 쪽 이관매출: ${transfer.senderRevenue.toLocaleString("ko-KR")}원`,
   );
-  lines.push(
-    `받는 쪽 이관매출: ${transfer.receiverRevenue.toLocaleString("ko-KR")}원`,
-  );
+  if (transfer.kind === "surrender") {
+    lines.push(
+      `받는 쪽 파양 이관매출(자동): ${transfer.receiverRevenue.toLocaleString("ko-KR")}원`,
+    );
+  }
   if (transfer.notes.trim()) {
     lines.push(`메모: ${transfer.notes.trim()}`);
   }
@@ -169,12 +183,22 @@ export async function executeInterTenantTransfer(
     }
 
     const originalTotal =
-      transfer.originalTotalCost ??
-      petTotalAcquisitionCostForRecord(source);
+      transfer.originalTotalCost ?? originalTotalCostForAdoption(source);
+    const costAmount = receiverCostAmountForAdoptionTransfer(
+      originalTotal,
+      transfer.senderRevenue,
+    );
     entityLabel = source.managementNo || source.breed;
 
     const transferNote = buildTransferNote(
-      transfer,
+      {
+        ...transfer,
+        receiverCostAmount: costAmount,
+        receiverRevenue: receiverRevenueFromSender(
+          transfer.kind,
+          transfer.senderRevenue,
+        ),
+      },
       fromTenant.name,
       toTenant.name,
       originalTotal,
@@ -184,7 +208,7 @@ export async function executeInterTenantTransfer(
     const inbound = clearedAdoptionForInbound(source, {
       newId: newRecordId,
       managementNo: transfer.receiverManagementNo.trim(),
-      costAmount: transfer.receiverCostAmount,
+      costAmount,
       transferNote,
     });
 
@@ -226,6 +250,11 @@ export async function executeInterTenantTransfer(
     await syncTenantSurrenders(transfer.toTenantId, toData, toNext);
   }
 
+  const receiverRevenue = receiverRevenueFromSender(
+    transfer.kind,
+    transfer.senderRevenue,
+  );
+
   const senderSettlement: TransferSettlementEntry = {
     id: newId(),
     transferId: transfer.id,
@@ -239,21 +268,26 @@ export async function executeInterTenantTransfer(
     notes: transfer.notes,
   };
 
-  const receiverSettlement: TransferSettlementEntry = {
-    id: newId(),
-    transferId: transfer.id,
-    executedAt,
-    kind: transfer.kind,
-    direction: "in",
-    peerTenantId: transfer.fromTenantId,
-    peerTenantName: fromTenant.name,
-    entityLabel,
-    revenueAmount: transfer.receiverRevenue,
-    notes: transfer.notes,
-  };
-
   await insertTransferSettlements([senderSettlement], transfer.fromTenantId);
-  await insertTransferSettlements([receiverSettlement], transfer.toTenantId);
+
+  if (receiverRevenue !== 0) {
+    const receiverSettlement: TransferSettlementEntry = {
+      id: newId(),
+      transferId: transfer.id,
+      executedAt,
+      kind: transfer.kind,
+      direction: "in",
+      peerTenantId: transfer.fromTenantId,
+      peerTenantName: fromTenant.name,
+      entityLabel,
+      revenueAmount: receiverRevenue,
+      notes: transfer.notes,
+    };
+    await insertTransferSettlements(
+      [receiverSettlement],
+      transfer.toTenantId,
+    );
+  }
 
   await markTransferExecuted(transfer.id, {
     targetRecordId,

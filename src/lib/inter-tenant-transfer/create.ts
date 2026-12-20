@@ -11,7 +11,11 @@ import {
 } from "@/lib/inter-tenant-transfer/transfer-store";
 import { loadFullAppDataForTenant } from "@/lib/store/entity-remote";
 import { newId } from "@/lib/store/storage";
-import { petTotalAcquisitionCostForRecord } from "@/lib/pet-stock-cost";
+import {
+  originalTotalCostForAdoption,
+  receiverCostAmountForAdoptionTransfer,
+  receiverRevenueFromSender,
+} from "@/lib/inter-tenant-transfer/settlement-rules";
 import { getTenantById } from "@/lib/tenant/registry";
 import type {
   AdoptionRecord,
@@ -27,9 +31,7 @@ export type CreateTransferInput = {
   toTenantId: string;
   sourceRecordId: string;
   receiverManagementNo?: string;
-  receiverCostAmount?: number;
   senderRevenue: number;
-  receiverRevenue: number;
   notes?: string;
   executeImmediately?: boolean;
 };
@@ -74,7 +76,7 @@ export async function createInterTenantTransfer(
       throw new Error("받는 업체의 새 관리번호를 입력해 주세요.");
     }
     snapshot = source;
-    originalTotalCost = petTotalAcquisitionCostForRecord(source);
+    originalTotalCost = originalTotalCostForAdoption(source);
   } else {
     const source = fromData.surrenders.find(
       (s) => s.id === input.sourceRecordId,
@@ -108,6 +110,18 @@ export async function createInterTenantTransfer(
   const status =
     fromApprovedAt && toApprovedAt ? "ready" : "awaiting_approvals";
 
+  const receiverRevenue = receiverRevenueFromSender(
+    input.kind,
+    input.senderRevenue,
+  );
+  const receiverCostAmount =
+    input.kind === "adoption" && originalTotalCost != null
+      ? receiverCostAmountForAdoptionTransfer(
+          originalTotalCost,
+          input.senderRevenue,
+        )
+      : 0;
+
   const transfer: InterTenantTransfer = {
     id: newId(),
     kind: input.kind,
@@ -117,9 +131,9 @@ export async function createInterTenantTransfer(
     sourceRecordId: input.sourceRecordId,
     targetRecordId: null,
     receiverManagementNo: input.receiverManagementNo?.trim() ?? null,
-    receiverCostAmount: input.receiverCostAmount ?? 0,
+    receiverCostAmount,
     senderRevenue: input.senderRevenue,
-    receiverRevenue: input.receiverRevenue,
+    receiverRevenue,
     originalTotalCost,
     sourceSnapshot: snapshot,
     notes: input.notes?.trim() ?? "",
