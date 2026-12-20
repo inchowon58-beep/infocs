@@ -11,7 +11,10 @@ import {
   TenantModulesFieldset,
   modulesSummaryLabel,
 } from "@/components/platform/TenantModulesFieldset";
-import type { TenantModules } from "@/lib/tenant/modules";
+import {
+  normalizeTenantModules,
+  type TenantModules,
+} from "@/lib/tenant/modules";
 
 type TenantRow = {
   id: string;
@@ -75,7 +78,12 @@ export default function PlatformAdminPage() {
       return;
     }
     const json = (await res.json()) as { tenants?: TenantRow[] };
-    setTenants(json.tenants ?? []);
+    setTenants(
+      (json.tenants ?? []).map((t) => ({
+        ...t,
+        enabledModules: normalizeTenantModules(t.enabledModules),
+      })),
+    );
     setLoading(false);
   }
 

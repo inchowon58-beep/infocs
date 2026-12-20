@@ -18,10 +18,6 @@ export async function enrichSession(user: SessionUser): Promise<SessionUser> {
 }
 
 async function enrichSessionInner(user: SessionUser): Promise<SessionUser> {
-  if (user.tenantId && user.isPlatformMaster) {
-    return user;
-  }
-
   const platform = await getPlatformSettings();
   const isPlatformAccount =
     user.isPlatformMaster === true ||

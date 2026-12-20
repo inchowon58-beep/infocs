@@ -59,22 +59,28 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     let cancelled = false;
-    void fetch("/api/auth/me")
-      .then((r) => r.json())
-      .then((json: { user: SessionUser | null }) => {
-        if (cancelled) return;
-        if (!json.user) {
-          router.replace("/");
-          return;
-        }
-        setJwtUser(json.user);
-        setChecked(true);
-      })
-      .catch(() => {
-        if (!cancelled) router.replace("/");
-      });
+    function loadMe() {
+      void fetch("/api/auth/me")
+        .then((r) => r.json())
+        .then((json: { user: SessionUser | null }) => {
+          if (cancelled) return;
+          if (!json.user) {
+            router.replace("/");
+            return;
+          }
+          setJwtUser(json.user);
+          setChecked(true);
+        })
+        .catch(() => {
+          if (!cancelled) router.replace("/");
+        });
+    }
+    loadMe();
+    const onFocus = () => loadMe();
+    window.addEventListener("focus", onFocus);
     return () => {
       cancelled = true;
+      window.removeEventListener("focus", onFocus);
     };
   }, [router]);
 
