@@ -184,6 +184,8 @@ export function normalizeAdoption(
     managementNo: a.managementNo ?? "",
     breed: a.breed ?? "",
     gender: a.gender ?? "",
+    birthDate: a.birthDate ?? "",
+    farmName: a.farmName ?? "",
     intakeDate: a.intakeDate ?? "",
     supplierId: a.supplierId ?? null,
     source: a.source ?? "",

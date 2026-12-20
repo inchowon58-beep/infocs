@@ -32,6 +32,8 @@ const empty = (species: Species): AdoptionRecord => ({
   managementNo: "",
   breed: "",
   gender: "",
+  birthDate: "",
+  farmName: "",
   intakeDate: new Date().toISOString().slice(0, 10),
   supplierId: null,
   source: "",
@@ -90,7 +92,8 @@ export function InventoryPetStock({ species }: { species: Species }) {
           a.breed.toLowerCase().includes(q) ||
           a.source.toLowerCase().includes(q) ||
           a.cageNo.toLowerCase().includes(q) ||
-          a.color.toLowerCase().includes(q)
+          a.color.toLowerCase().includes(q) ||
+          a.farmName.toLowerCase().includes(q)
         );
       });
   }, [data, species, search]);
@@ -154,6 +157,8 @@ export function InventoryPetStock({ species }: { species: Species }) {
       관리번호: a.managementNo,
       품종: a.breed,
       성별: a.gender,
+      생일: a.birthDate || "",
+      농장이름: a.farmName || "",
       입고일: a.intakeDate,
       입고처: a.source,
       장번호: a.cageNo,
@@ -343,6 +348,22 @@ export function InventoryPetStock({ species }: { species: Species }) {
             <Input
               value={form.gender}
               onChange={(e) => setForm({ ...form, gender: e.target.value })}
+            />
+          </div>
+          <div>
+            <Label>생일</Label>
+            <Input
+              type="date"
+              value={form.birthDate}
+              onChange={(e) => setForm({ ...form, birthDate: e.target.value })}
+            />
+          </div>
+          <div>
+            <Label>농장이름</Label>
+            <Input
+              value={form.farmName}
+              onChange={(e) => setForm({ ...form, farmName: e.target.value })}
+              placeholder="출생·사육 농장"
             />
           </div>
           <div>

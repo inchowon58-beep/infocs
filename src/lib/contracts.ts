@@ -20,6 +20,8 @@ const VARS = [
   "관리번호",
   "품종",
   "성별",
+  "생일",
+  "농장이름",
   "분양일",
   "분양형태",
   "금액요약",
@@ -40,6 +42,8 @@ export const SAMPLE_CONTRACT_VALUES: Record<string, string> = {
   관리번호: "D-2026-001",
   품종: "포메라니안",
   성별: "남",
+  생일: "2025년 6월 1일",
+  농장이름: "○○농장",
   분양일: "2026년 12월 17일",
   분양형태: "방문 분양",
   금액요약: "₩1,500,000",
@@ -90,6 +94,8 @@ export function buildAdoptionContractValues(
     관리번호: record.managementNo || "",
     품종: record.breed || "",
     성별: record.gender || "",
+    생일: record.birthDate ? formatDate(record.birthDate) : "",
+    농장이름: record.farmName || "",
     분양일: record.saleDate
       ? formatDate(record.saleDate)
       : formatDate(today),

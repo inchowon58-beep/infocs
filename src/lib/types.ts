@@ -101,6 +101,10 @@ export interface AdoptionRecord {
   managementNo: string;
   breed: string;
   gender: string;
+  /** 생일 (YYYY-MM-DD, 미상 시 빈 문자열) */
+  birthDate: string;
+  /** 출생·사육 농장명 */
+  farmName: string;
   intakeDate: string;
   /** 등록된 입고처 id (선택 시 주소·연락처 자동) */
   supplierId: string | null;
