@@ -47,6 +47,8 @@ import {
   canWriteOperational,
 } from "@/lib/permissions";
 import { IntakeSupplierPicker } from "@/components/intake/IntakeSupplierPicker";
+import { PageMonthSummary } from "@/components/ui/PageMonthSummary";
+import { adoptionSpeciesMonthSummary } from "@/lib/page-month-summary";
 import { adoptionSaleTypeLabel } from "@/lib/intake-suppliers";
 import type {
   AdoptionRecord,
@@ -146,6 +148,18 @@ export function AdoptionManager({ species }: { species: Species }) {
         );
       });
   }, [data, species, year, month, search, statusFilter, userRole, userName]);
+
+  const monthSummary = useMemo(() => {
+    if (!data) return null;
+    return adoptionSpeciesMonthSummary(
+      data,
+      species,
+      year,
+      month,
+      userRole,
+      userName,
+    );
+  }, [data, species, year, month, userRole, userName]);
 
   const listPagination = useListPagination(rows);
 
@@ -291,6 +305,32 @@ export function AdoptionManager({ species }: { species: Species }) {
           void exportToXlsx(`${species}-adoptions.xlsx`, exportRows)
         }
       />
+
+      {monthSummary ? (
+        <PageMonthSummary
+          year={year}
+          month={month}
+          items={[
+            {
+              label: "분양 마릿수",
+              value: `${monthSummary.soldCount.toLocaleString("ko-KR")}마리`,
+            },
+            {
+              label: "총매출",
+              value: formatCurrency(monthSummary.totalSales),
+            },
+            {
+              label: "총원가",
+              value: formatCurrency(monthSummary.totalCost),
+            },
+            {
+              label: "수익",
+              value: formatCurrency(monthSummary.profit),
+              emphasize: true,
+            },
+          ]}
+        />
+      ) : null}
 
       <div className="space-y-3 md:hidden">
         {listPagination.pagedItems.map((a) => {

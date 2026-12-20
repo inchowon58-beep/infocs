@@ -31,6 +31,8 @@ import {
   canWriteOperational,
 } from "@/lib/permissions";
 import { checkOutFromStayNights } from "@/lib/hotel-booking";
+import { PageMonthSummary } from "@/components/ui/PageMonthSummary";
+import { hotelMonthSummary } from "@/lib/page-month-summary";
 import type { HotelRecord, PaymentMethod, Species } from "@/lib/types";
 
 const todayIso = () => new Date().toISOString().slice(0, 10);
@@ -116,6 +118,11 @@ export function HotelManager() {
     });
   }, [data, year, month, search, userRole, userName]);
 
+  const monthSummary = useMemo(() => {
+    if (!data) return null;
+    return hotelMonthSummary(data, year, month, userRole, userName);
+  }, [data, year, month, userRole, userName]);
+
   const listPagination = useListPagination(rows);
 
   function openNew() {
@@ -191,6 +198,29 @@ export function HotelManager() {
         onExportCsv={() => exportToCsv("hotels.csv", exportRows)}
         onExportXlsx={() => void exportToXlsx("hotels.xlsx", exportRows)}
       />
+
+      {monthSummary ? (
+        <PageMonthSummary
+          year={year}
+          month={month}
+          items={[
+            {
+              label: "현재 입실",
+              value: `${monthSummary.currentlyStaying.toLocaleString("ko-KR")}마리`,
+            },
+            {
+              label: "다녀간 아기",
+              value: `${monthSummary.departedInMonth.toLocaleString("ko-KR")}마리`,
+            },
+            {
+              label: "총매출",
+              value: formatCurrency(monthSummary.monthRevenue),
+              emphasize: true,
+            },
+          ]}
+        />
+      ) : null}
+
       <div className="space-y-3 md:hidden">
         {listPagination.pagedItems.map((h) => (
           <MobileRecordCard

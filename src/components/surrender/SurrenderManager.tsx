@@ -25,6 +25,8 @@ import {
   canWriteOperational,
 } from "@/lib/permissions";
 import { MICROCHIP_OPTIONS } from "@/lib/microchip";
+import { PageMonthSummary } from "@/components/ui/PageMonthSummary";
+import { surrenderMonthSummary } from "@/lib/page-month-summary";
 import type { MicrochipKind, Species, SurrenderRecord } from "@/lib/types";
 
 const blank = (): SurrenderRecord => ({
@@ -80,6 +82,11 @@ export function SurrenderManager() {
       );
     });
   }, [data, year, month, search, userRole, userName]);
+
+  const monthSummary = useMemo(() => {
+    if (!data) return null;
+    return surrenderMonthSummary(data, year, month, userRole, userName);
+  }, [data, year, month, userRole, userName]);
 
   const listPagination = useListPagination(rows);
 
@@ -147,6 +154,25 @@ export function SurrenderManager() {
         onExportCsv={() => exportToCsv("surrenders.csv", exportRows)}
         onExportXlsx={() => void exportToXlsx("surrenders.xlsx", exportRows)}
       />
+
+      {monthSummary ? (
+        <PageMonthSummary
+          year={year}
+          month={month}
+          items={[
+            {
+              label: "현재 보유",
+              value: `${monthSummary.inCareCount.toLocaleString("ko-KR")}마리`,
+            },
+            {
+              label: "해당월 매출",
+              value: formatCurrency(monthSummary.monthRevenue),
+              emphasize: true,
+            },
+          ]}
+        />
+      ) : null}
+
       <div className="space-y-3 md:hidden">
         {listPagination.pagedItems.map((s) => (
           <MobileRecordCard
